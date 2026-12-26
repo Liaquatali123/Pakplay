@@ -83,8 +83,17 @@ interface VideoDao {
     @Update
     suspend fun updateVideo(video: VideoEntity)
 
+    @Query("SELECT COUNT(*) FROM videos")
+    fun getVideoCount(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM videos WHERE isFavorite = 1")
+    fun getFavoriteCount(): Flow<Int>
+
     @Query("UPDATE videos SET isFavorite = :isFavorite WHERE id = :id")
     suspend fun setFavorite(id: Long, isFavorite: Boolean)
+
+    @Query("UPDATE videos SET isFavorite = :isFavorite WHERE id IN (:ids)")
+    suspend fun setFavoriteForIds(ids: List<Long>, isFavorite: Boolean)
 
     @Query("""
         UPDATE videos 

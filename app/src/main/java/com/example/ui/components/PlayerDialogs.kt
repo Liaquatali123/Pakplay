@@ -67,14 +67,14 @@ import com.example.player.TrackInfo
 import com.example.player.VideoQualityInfo
 import com.example.ui.theme.CyanNeon
 import com.example.ui.theme.PurpleElectric
+import com.example.util.FormatUtils
 
 @Composable
 fun ResumePlaybackDialog(
     video: VideoEntity,
     onConfirm: (Boolean) -> Unit
 ) {
-    val totalSec = video.resumePosition / 1000
-    val formattedPos = String.format("%02d:%02d", (totalSec % 3600) / 60, totalSec % 60)
+    val formattedPos = FormatUtils.formatTime(video.resumePosition)
 
     AlertDialog(
         onDismissRequest = { onConfirm(true) },

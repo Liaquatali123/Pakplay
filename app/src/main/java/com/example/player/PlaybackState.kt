@@ -2,6 +2,7 @@ package com.example.player
 
 import android.net.Uri
 import androidx.annotation.OptIn
+import androidx.compose.runtime.Immutable
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
@@ -36,16 +37,29 @@ data class VideoQualityInfo(
     val isSelected: Boolean
 )
 
+@Immutable
 data class SubtitleCue(
     val startTimeMs: Long,
     val endTimeMs: Long,
     val text: String
 )
 
+/**
+ * High-frequency playback state separated from [PlayerUiState] so periodic progress ticks
+ * only recompose the seek bar, time labels, and active subtitle overlay.
+ */
+@Immutable
+data class PlaybackPositionState(
+    val currentPositionMs: Long = 0L,
+    val durationMs: Long = 0L,
+    val activeSubtitleText: String = ""
+)
+
 data class PlayerUiState(
     val currentVideoId: Long = 0L,
     val videoTitle: String = "",
     val videoUri: String = "",
+    val videoThumbnailUri: String? = null,
     val isPlaying: Boolean = false,
     val isBuffering: Boolean = false,
     val isEnded: Boolean = false,

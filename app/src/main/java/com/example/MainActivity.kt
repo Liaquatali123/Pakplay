@@ -189,6 +189,22 @@ fun PakPlayApp(
 }
 
 
+private val MAIN_TAB_ROUTES = setOf(
+    Screen.Home.route,
+    Screen.Videos.route,
+    Screen.Folders.route,
+    Screen.Playlists.route,
+    Screen.Favorites.route,
+    Screen.Settings.route
+)
+
+private val BOTTOM_NAV_ITEMS = listOf(
+    BottomNavItem.Home,
+    BottomNavItem.Videos,
+    BottomNavItem.Playlists,
+    BottomNavItem.Settings
+)
+
 @kotlin.OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MainAppScaffold(
@@ -199,29 +215,18 @@ fun MainAppScaffold(
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
 
-    val bottomNavItems = listOf(
-        BottomNavItem.Home,
-        BottomNavItem.Videos,
-        BottomNavItem.Playlists,
-        BottomNavItem.Settings
-    )
+    val bottomNavItems = BOTTOM_NAV_ITEMS
 
     val isPlayerScreen = currentRoute?.startsWith("player") == true || currentRoute == Screen.Player.route
     val isSplashScreen = currentRoute == Screen.Splash.route
 
-    val isMainTab = currentRoute in listOf(
-        Screen.Home.route,
-        Screen.Videos.route,
-        Screen.Folders.route,
-        Screen.Playlists.route,
-        Screen.Favorites.route,
-        Screen.Settings.route
-    )
-    val showBottomBar = isMainTab
+    val showBottomBar = currentRoute in MAIN_TAB_ROUTES
 
-    val onPlayVideo = { video: VideoEntity, playlist: List<VideoEntity> ->
-        playerViewModel.playVideo(video, playlist)
-        navController.navigate(Screen.Player.createRoute(video.id))
+    val onPlayVideo = remember(playerViewModel, navController) {
+        { video: VideoEntity, playlist: List<VideoEntity> ->
+            playerViewModel.playVideo(video, playlist)
+            navController.navigate(Screen.Player.createRoute(video.id))
+        }
     }
 
     Scaffold(

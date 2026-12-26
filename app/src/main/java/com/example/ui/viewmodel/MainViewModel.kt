@@ -17,12 +17,16 @@ import com.example.data.preferences.PlayerSettingsState
 import com.example.data.repository.VideoRepository
 import com.example.data.scanner.MediaScanResult
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.File
@@ -70,6 +74,7 @@ data class FilterOptions(
     val favoritesOnly: Boolean = false
 )
 
+@OptIn(FlowPreview::class)
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val app = application as PakPlayApplication
@@ -80,6 +85,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
+
+    private val debouncedSearchQuery = _searchQuery
+        .debounce { query -> if (query.isBlank()) 0L else 150L }
+        .distinctUntilChanged()
 
     private val _sortType = MutableStateFlow(SortType.DATE_DESC)
     val sortType: StateFlow<SortType> = _sortType.asStateFlow()
@@ -108,6 +117,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = emptyList()
     )
+    val totalVideoCount: StateFlow<Int> = repository.totalVideoCount.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+    val favoriteCount: StateFlow<Int> = repository.favoriteCount.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
     val recentlyPlayed = repository.recentlyPlayed.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val recentlyAdded = repository.recentlyAdded.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val continueWatching = repository.continueWatching.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -115,10 +126,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val folderSummaries = repository.folderSummaries.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val playlists = repository.playlists.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    // Processed and Filtered Videos list
+    // Processed and Filtered Videos list (computed off main thread)
     val filteredVideos: StateFlow<List<VideoEntity>> = combine(
         allVideosRaw,
-        _searchQuery,
+        debouncedSearchQuery,
         _sortType,
         _filterOptions
     ) { videos, query, sort, filter ->
@@ -178,20 +189,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             list = list.filter { it.isFavorite }
         }
 
-        // Sorting
-        when (sort) {
-            SortType.EPISODE_ASC -> list.sortedWith { a, b -> EpisodeSorter.compare(a.title, b.title) }
-            SortType.EPISODE_DESC -> list.sortedWith { a, b -> EpisodeSorter.compare(b.title, a.title) }
-            SortType.DATE_DESC -> list.sortedByDescending { it.dateAdded }
-            SortType.DATE_ASC -> list.sortedBy { it.dateAdded }
-            SortType.NAME_ASC -> list.sortedBy { it.title.lowercase() }
-            SortType.NAME_DESC -> list.sortedByDescending { it.title.lowercase() }
-            SortType.DURATION_DESC -> list.sortedByDescending { it.duration }
-            SortType.DURATION_ASC -> list.sortedBy { it.duration }
-            SortType.SIZE_DESC -> list.sortedByDescending { it.size }
-            SortType.SIZE_ASC -> list.sortedBy { it.size }
-        }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+        sortVideosList(list, sort)
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun sortVideosList(list: List<VideoEntity>, sort: SortType): List<VideoEntity> = when (sort) {
+        SortType.EPISODE_ASC -> EpisodeSorter.sortByEpisode(list, descending = false) { it.title }
+        SortType.EPISODE_DESC -> EpisodeSorter.sortByEpisode(list, descending = true) { it.title }
+        SortType.DATE_DESC -> list.sortedByDescending { it.dateAdded }
+        SortType.DATE_ASC -> list.sortedBy { it.dateAdded }
+        SortType.NAME_ASC -> list.sortedBy { it.title.lowercase() }
+        SortType.NAME_DESC -> list.sortedByDescending { it.title.lowercase() }
+        SortType.DURATION_DESC -> list.sortedByDescending { it.duration }
+        SortType.DURATION_ASC -> list.sortedBy { it.duration }
+        SortType.SIZE_DESC -> list.sortedByDescending { it.size }
+        SortType.SIZE_ASC -> list.sortedBy { it.size }
+    }
 
     private var activeScanJob: Job? = null
 
@@ -267,20 +281,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun deleteSelectedVideos() {
         val ids = _selectedVideoIds.value
+        if (ids.isEmpty()) return
         viewModelScope.launch {
-            ids.forEach { id ->
-                repository.deleteVideo(id)
-            }
+            repository.deleteVideos(ids)
             clearSelection()
         }
     }
 
     fun favoriteSelectedVideos(isFavorite: Boolean) {
         val ids = _selectedVideoIds.value
+        if (ids.isEmpty()) return
         viewModelScope.launch {
-            ids.forEach { id ->
-                repository.toggleFavorite(id, !isFavorite)
-            }
+            repository.setFavoriteForVideos(ids, isFavorite)
             clearSelection()
         }
     }
@@ -318,10 +330,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun addVideosToPlaylist(playlistId: Long, videoIds: Set<Long>) {
+        if (videoIds.isEmpty()) return
         viewModelScope.launch {
-            videoIds.forEach { vid ->
-                repository.addVideoToPlaylist(playlistId, vid)
-            }
+            repository.addVideosToPlaylist(playlistId, videoIds)
             clearSelection()
         }
     }

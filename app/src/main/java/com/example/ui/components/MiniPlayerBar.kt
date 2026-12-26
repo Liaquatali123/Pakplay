@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -34,25 +33,29 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.media3.common.util.UnstableApi
-import androidx.media3.ui.AspectRatioFrameLayout
-import androidx.media3.ui.PlayerView
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import com.example.player.PlaybackPositionState
 import com.example.ui.theme.CyanNeon
 import com.example.ui.theme.PurpleElectric
 import com.example.ui.viewmodel.PlayerViewModel
+import com.example.util.FormatUtils
+import kotlinx.coroutines.flow.StateFlow
 
-@androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 fun MiniPlayerBar(
     playerViewModel: PlayerViewModel,
@@ -70,6 +73,22 @@ fun MiniPlayerBar(
         exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
         modifier = modifier
     ) {
+        val context = LocalContext.current
+        val density = LocalDensity.current
+        val thumbWidthPx = remember(density) { with(density) { 88.dp.roundToPx() } }
+        val thumbHeightPx = remember(density) { with(density) { 52.dp.roundToPx() } }
+        val thumbnailData = playerUiState.videoThumbnailUri ?: playerUiState.videoUri
+        val thumbRequest = remember(context, playerUiState.currentVideoId, thumbnailData, thumbWidthPx, thumbHeightPx) {
+            if (thumbnailData.isBlank()) null
+            else ImageRequest.Builder(context)
+                .data(thumbnailData)
+                .size(thumbWidthPx, thumbHeightPx)
+                .memoryCacheKey("mini_thumb_${playerUiState.currentVideoId}")
+                .crossfade(false)
+                .allowHardware(true)
+                .build()
+        }
+
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
@@ -84,19 +103,8 @@ fun MiniPlayerBar(
             border = androidx.compose.foundation.BorderStroke(1.dp, CyanNeon.copy(alpha = 0.35f))
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
-                // Top Slim Progress Indicator
-                val totalDur = playerUiState.durationMs
-                val curPos = playerUiState.currentPositionMs
-                val progress = if (totalDur > 0) (curPos.toFloat() / totalDur.toFloat()).coerceIn(0f, 1f) else 0f
-
-                LinearProgressIndicator(
-                    progress = { progress },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(3.dp),
-                    color = CyanNeon,
-                    trackColor = Color.White.copy(alpha = 0.15f)
-                )
+                // Isolated Slim Progress Indicator (only recomposes on position ticks)
+                MiniPlayerProgressBar(positionStateFlow = playerViewModel.positionState)
 
                 Row(
                     modifier = Modifier
@@ -105,40 +113,37 @@ fun MiniPlayerBar(
                         .padding(horizontal = 8.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Small Video Preview Box (Live ExoPlayer video rendering)
+                    // Cached thumbnail preview (avoids SurfaceView compositing jank in rounded box)
                     Box(
                         modifier = Modifier
                             .width(88.dp)
                             .fillMaxHeight()
                             .clip(RoundedCornerShape(10.dp))
                             .background(Color.Black)
-                            .testTag("mini_player_preview")
+                            .testTag("mini_player_preview"),
+                        contentAlignment = Alignment.Center
                     ) {
-                        AndroidView(
-                            factory = { ctx ->
-                                PlayerView(ctx).apply {
-                                    player = playerViewModel.playerController.getPlayer()
-                                    useController = false
-                                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                                }
-                            },
-                            update = { view ->
-                                if (view.player == null) {
-                                    view.player = playerViewModel.playerController.getPlayer()
-                                }
-                            },
-                            onReset = { view ->
-                                view.player = null
-                            },
-                            modifier = Modifier.fillMaxSize()
-                        )
-
-                        // Subtle overlay tap to open
+                        if (thumbRequest != null) {
+                            AsyncImage(
+                                model = thumbRequest,
+                                contentDescription = playerUiState.videoTitle,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .background(Color.Transparent)
-                        )
+                                .background(Color.Black.copy(alpha = 0.25f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = if (playerUiState.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                contentDescription = null,
+                                tint = Color.White.copy(alpha = 0.9f),
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
                     }
 
                     Spacer(modifier = Modifier.width(10.dp))
@@ -174,12 +179,7 @@ fun MiniPlayerBar(
                                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
                                 )
                             }
-                            Text(
-                                text = "${formatMiniTime(curPos)} / ${formatMiniTime(totalDur)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            MiniPlayerTimeText(positionStateFlow = playerViewModel.positionState)
                         }
                     }
 
@@ -188,7 +188,6 @@ fun MiniPlayerBar(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        // Play/Pause button
                         IconButton(
                             onClick = { playerViewModel.togglePlayPause() },
                             modifier = Modifier
@@ -203,7 +202,6 @@ fun MiniPlayerBar(
                             )
                         }
 
-                        // Fullscreen expand button
                         IconButton(
                             onClick = { onExpandToFullScreen() },
                             modifier = Modifier
@@ -218,7 +216,6 @@ fun MiniPlayerBar(
                             )
                         }
 
-                        // Close (Stop Video completely) button
                         IconButton(
                             onClick = { playerViewModel.stopPlayback() },
                             modifier = Modifier
@@ -239,14 +236,31 @@ fun MiniPlayerBar(
     }
 }
 
-private fun formatMiniTime(millis: Long): String {
-    val totalSeconds = (millis / 1000).coerceAtLeast(0L)
-    val hours = totalSeconds / 3600
-    val minutes = (totalSeconds % 3600) / 60
-    val seconds = totalSeconds % 60
-    return if (hours > 0) {
-        String.format("%d:%02d:%02d", hours, minutes, seconds)
+@Composable
+private fun MiniPlayerProgressBar(positionStateFlow: StateFlow<PlaybackPositionState>) {
+    val posState by positionStateFlow.collectAsStateWithLifecycle()
+    val progress = if (posState.durationMs > 0L) {
+        (posState.currentPositionMs.toFloat() / posState.durationMs.toFloat()).coerceIn(0f, 1f)
     } else {
-        String.format("%02d:%02d", minutes, seconds)
+        0f
     }
+    LinearProgressIndicator(
+        progress = { progress },
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(3.dp),
+        color = CyanNeon,
+        trackColor = Color.White.copy(alpha = 0.15f)
+    )
+}
+
+@Composable
+private fun MiniPlayerTimeText(positionStateFlow: StateFlow<PlaybackPositionState>) {
+    val posState by positionStateFlow.collectAsStateWithLifecycle()
+    Text(
+        text = "${FormatUtils.formatTime(posState.currentPositionMs)} / ${FormatUtils.formatTime(posState.durationMs)}",
+        style = MaterialTheme.typography.bodySmall,
+        fontSize = 11.sp,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
 }

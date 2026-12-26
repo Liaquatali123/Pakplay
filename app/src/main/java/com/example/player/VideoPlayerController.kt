@@ -22,6 +22,7 @@ import androidx.media3.common.TrackGroup
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
@@ -57,11 +58,16 @@ class VideoPlayerController(
     private val _uiState = MutableStateFlow(PlayerUiState())
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
 
+    private val _positionState = MutableStateFlow(PlaybackPositionState())
+    val positionState: StateFlow<PlaybackPositionState> = _positionState.asStateFlow()
+
     private var progressJob: Job? = null
+    private var subtitleLoadJob: Job? = null
     private var gestureNoticeJob: Job? = null
     private var controlsHideJob: Job? = null
     private var currentVideoEntity: VideoEntity? = null
     private var hasPendingAudioRestore = true
+    private var lastAutoSaveTimeMs = 0L
 
     private val maxStreamVolume: Int
         get() = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
@@ -103,15 +109,35 @@ class VideoPlayerController(
     }
 
     private fun initializePlayer() {
+        val prefs = appSettings?.settings?.value
+        val extensionMode = when {
+            prefs?.hardwareAcceleration == false || prefs?.decoderPreference == "SW_PREFERRED" ->
+                DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
+            prefs?.decoderPreference == "HW_ONLY" ->
+                DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF
+            else ->
+                DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
+        }
+
         val renderersFactory = DefaultRenderersFactory(context).apply {
-            setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
+            setExtensionRendererMode(extensionMode)
             setEnableDecoderFallback(true)
         }
+
+        val loadControl = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(
+                /* minBufferMs = */ 15_000,
+                /* maxBufferMs = */ 45_000,
+                /* bufferForPlaybackMs = */ 1_000,
+                /* bufferForPlaybackAfterRebufferMs = */ 2_000
+            )
+            .build()
 
         trackSelector = DefaultTrackSelector(context)
 
         val player = ExoPlayer.Builder(context, renderersFactory)
             .setTrackSelector(trackSelector!!)
+            .setLoadControl(loadControl)
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)
@@ -130,9 +156,14 @@ class VideoPlayerController(
                         _uiState.value = _uiState.value.copy(isBuffering = true, errorMessage = null)
                     }
                     Player.STATE_READY -> {
+                        val readyDuration = player.duration.coerceAtLeast(0L)
+                        _positionState.value = _positionState.value.copy(
+                            currentPositionMs = player.currentPosition.coerceAtLeast(0L),
+                            durationMs = readyDuration
+                        )
                         _uiState.value = _uiState.value.copy(
                             isBuffering = false,
-                            durationMs = player.duration.coerceAtLeast(0L),
+                            durationMs = readyDuration,
                             errorMessage = null,
                             isEnded = false
                         )
@@ -159,6 +190,7 @@ class VideoPlayerController(
                     scheduleControlsHide()
                 } else {
                     stopProgressTracker()
+                    controlsHideJob?.cancel()
                 }
             }
 
@@ -184,12 +216,28 @@ class VideoPlayerController(
         val player = getPlayer()
         currentVideoEntity = video
         hasPendingAudioRestore = true
+        lastAutoSaveTimeMs = System.currentTimeMillis()
+        subtitleLoadJob?.cancel()
+
+        val rawResumePos = startPositionMs ?: video.resumePosition
+        val safeResumePos = if (rawResumePos > 1000L && rawResumePos < (video.duration - 2000L)) {
+            rawResumePos
+        } else {
+            0L
+        }
+
+        _positionState.value = PlaybackPositionState(
+            currentPositionMs = safeResumePos,
+            durationMs = video.duration,
+            activeSubtitleText = ""
+        )
 
         _uiState.value = _uiState.value.copy(
             currentVideoId = video.id,
             videoTitle = video.title,
             videoUri = video.path,
-            currentPositionMs = 0L,
+            videoThumbnailUri = video.thumbnailUri ?: video.path,
+            currentPositionMs = safeResumePos,
             durationMs = video.duration,
             isPlaying = false,
             isBuffering = true,
@@ -206,31 +254,29 @@ class VideoPlayerController(
             Uri.fromFile(File(video.path))
         }
 
-        val mediaItemBuilder = MediaItem.Builder().setUri(uri)
+        val mediaItem = MediaItem.Builder().setUri(uri).build()
 
-        // Check for local subtitle file
+        // Discover and parse matching local subtitle file off the main thread
         if (!video.path.startsWith("http")) {
-            val subFile = SubtitleParser.findMatchingSubtitleFile(video.path)
-            if (subFile != null) {
-                val subUri = Uri.fromFile(subFile)
-                scope.launch {
+            val targetVideoId = video.id
+            val targetVideoPath = video.path
+            subtitleLoadJob = scope.launch(Dispatchers.IO) {
+                val subFile = SubtitleParser.findMatchingSubtitleFile(targetVideoPath)
+                if (subFile != null) {
+                    val subUri = Uri.fromFile(subFile)
                     val cues = SubtitleParser.parseSubtitleFromUri(context, subUri)
-                    _uiState.value = _uiState.value.copy(externalSubtitles = cues)
+                    withContext(Dispatchers.Main) {
+                        if (currentVideoEntity?.id == targetVideoId) {
+                            _uiState.value = _uiState.value.copy(externalSubtitles = cues)
+                            updateActiveSubtitle(_positionState.value.currentPositionMs)
+                        }
+                    }
                 }
             }
         }
 
-        player.setMediaItem(mediaItemBuilder.build())
+        player.setMediaItem(mediaItem, safeResumePos)
         player.prepare()
-
-        val resumePos = startPositionMs ?: video.resumePosition
-        if (resumePos > 1000L && resumePos < (video.duration - 2000L)) {
-            player.seekTo(resumePos)
-            _uiState.value = _uiState.value.copy(currentPositionMs = resumePos)
-        } else {
-            player.seekTo(0L)
-        }
-
         player.playWhenReady = true
         startProgressTracker()
     }
@@ -247,13 +293,17 @@ class VideoPlayerController(
     fun stopPlayback() {
         savePlaybackProgress()
         stopProgressTracker()
+        subtitleLoadJob?.cancel()
+        controlsHideJob?.cancel()
         exoPlayer?.stop()
         exoPlayer?.clearMediaItems()
         currentVideoEntity = null
+        _positionState.value = PlaybackPositionState()
         _uiState.value = _uiState.value.copy(
             currentVideoId = 0L,
             videoTitle = "",
             videoUri = "",
+            videoThumbnailUri = null,
             isPlaying = false,
             isBuffering = false,
             isEnded = false,
@@ -276,17 +326,27 @@ class VideoPlayerController(
 
     fun seekTo(positionMs: Long) {
         val player = exoPlayer ?: return
-        val validPos = positionMs.coerceIn(0L, player.duration.coerceAtLeast(0L))
+        val duration = player.duration.coerceAtLeast(0L)
+        val validPos = positionMs.coerceIn(0L, duration)
         player.seekTo(validPos)
+        _positionState.value = _positionState.value.copy(
+            currentPositionMs = validPos,
+            durationMs = duration
+        )
         _uiState.value = _uiState.value.copy(currentPositionMs = validPos)
         updateActiveSubtitle(validPos)
     }
 
     fun seekRelative(offsetMs: Long) {
         val player = exoPlayer ?: return
+        val duration = player.duration.coerceAtLeast(0L)
         val currentPos = player.currentPosition
-        val targetPos = (currentPos + offsetMs).coerceIn(0L, player.duration.coerceAtLeast(0L))
+        val targetPos = (currentPos + offsetMs).coerceIn(0L, duration)
         player.seekTo(targetPos)
+        _positionState.value = _positionState.value.copy(
+            currentPositionMs = targetPos,
+            durationMs = duration
+        )
         _uiState.value = _uiState.value.copy(currentPositionMs = targetPos)
         updateActiveSubtitle(targetPos)
 
@@ -521,6 +581,7 @@ class VideoPlayerController(
             // Disable subtitles
             parametersBuilder.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
             selector.setParameters(parametersBuilder)
+            _positionState.value = _positionState.value.copy(activeSubtitleText = "")
             _uiState.value = _uiState.value.copy(
                 selectedSubtitleTrackIndex = -1,
                 activeSubtitleText = ""
@@ -553,6 +614,7 @@ class VideoPlayerController(
             externalSubtitles = cues,
             selectedSubtitleTrackIndex = 999
         )
+        updateActiveSubtitle(_positionState.value.currentPositionMs)
         showGestureNotice("External Subtitle Loaded (${cues.size} cues)", "subtitles")
     }
 
@@ -682,13 +744,28 @@ class VideoPlayerController(
             while (isActive) {
                 val player = exoPlayer
                 if (player != null && player.playbackState == Player.STATE_READY) {
-                    val curPos = player.currentPosition
+                    val curPos = player.currentPosition.coerceAtLeast(0L)
                     val duration = player.duration.coerceAtLeast(0L)
-                    _uiState.value = _uiState.value.copy(
-                        currentPositionMs = curPos,
-                        durationMs = duration
-                    )
-                    updateActiveSubtitle(curPos)
+                    val cues = _uiState.value.externalSubtitles
+                    val activeSub = if (cues.isNotEmpty()) {
+                        SubtitleParser.findActiveCueText(cues, curPos)
+                    } else {
+                        ""
+                    }
+                    val prev = _positionState.value
+                    if (prev.currentPositionMs != curPos || prev.durationMs != duration || prev.activeSubtitleText != activeSub) {
+                        _positionState.value = PlaybackPositionState(
+                            currentPositionMs = curPos,
+                            durationMs = duration,
+                            activeSubtitleText = activeSub
+                        )
+                    }
+
+                    val now = System.currentTimeMillis()
+                    if (player.isPlaying && now - lastAutoSaveTimeMs >= AUTO_SAVE_INTERVAL_MS) {
+                        lastAutoSaveTimeMs = now
+                        savePlaybackProgress()
+                    }
                 }
                 delay(250)
             }
@@ -704,20 +781,20 @@ class VideoPlayerController(
         val cues = _uiState.value.externalSubtitles
         if (cues.isEmpty()) return
 
-        val matchingCue = cues.find { currentPosMs in it.startTimeMs..it.endTimeMs }
-        val text = matchingCue?.text ?: ""
-        if (_uiState.value.activeSubtitleText != text) {
-            _uiState.value = _uiState.value.copy(activeSubtitleText = text)
+        val text = SubtitleParser.findActiveCueText(cues, currentPosMs)
+        if (_positionState.value.activeSubtitleText != text) {
+            _positionState.value = _positionState.value.copy(activeSubtitleText = text)
         }
     }
 
     fun savePlaybackProgress() {
         val video = currentVideoEntity ?: return
         val player = exoPlayer ?: return
-        val pos = player.currentPosition
+        val pos = player.currentPosition.coerceAtLeast(0L)
         val dur = player.duration.coerceAtLeast(0L)
-        if (dur > 0) {
-            scope.launch {
+        if (dur > 0L) {
+            lastAutoSaveTimeMs = System.currentTimeMillis()
+            scope.launch(Dispatchers.IO) {
                 repository.updatePlaybackProgress(video.id, pos, dur)
             }
         }
@@ -726,10 +803,15 @@ class VideoPlayerController(
     fun release() {
         savePlaybackProgress()
         stopProgressTracker()
+        subtitleLoadJob?.cancel()
         controlsHideJob?.cancel()
         gestureNoticeJob?.cancel()
         exoPlayer?.release()
         exoPlayer = null
         trackSelector = null
+    }
+
+    companion object {
+        private const val AUTO_SAVE_INTERVAL_MS = 15_000L
     }
 }

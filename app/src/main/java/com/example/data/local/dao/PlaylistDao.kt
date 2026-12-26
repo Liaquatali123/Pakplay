@@ -36,6 +36,9 @@ interface PlaylistDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertPlaylistItem(item: PlaylistItemEntity): Long
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertPlaylistItems(items: List<PlaylistItemEntity>)
+
     @Query("DELETE FROM playlist_items WHERE playlistId = :playlistId AND videoId = :videoId")
     suspend fun removeVideoFromPlaylist(playlistId: Long, videoId: Long)
 

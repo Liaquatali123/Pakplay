@@ -59,6 +59,10 @@ import com.example.ui.viewmodel.MainViewModel
 import com.example.ui.viewmodel.SortType
 import com.example.util.EpisodeSorter
 
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlaylistDetailScreen(
@@ -69,25 +73,17 @@ fun PlaylistDetailScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val playlistVideos by viewModel.repository.getVideosInPlaylist(playlistId).collectAsStateWithLifecycle(emptyList())
+    val playlistVideosFlow = remember(playlistId) { viewModel.repository.getVideosInPlaylist(playlistId) }
+    val playlistVideos by playlistVideosFlow.collectAsStateWithLifecycle(emptyList())
     val isGridView by viewModel.isGridView.collectAsStateWithLifecycle()
     var selectedVideoForInfo by remember { mutableStateOf<VideoEntity?>(null) }
 
     var playlistSort by remember { mutableStateOf(SortType.EPISODE_ASC) }
     var showSortSheet by remember { mutableStateOf(false) }
 
-    val sortedPlaylistVideos = remember(playlistVideos, playlistSort) {
-        when (playlistSort) {
-            SortType.EPISODE_ASC -> playlistVideos.sortedWith { a, b -> EpisodeSorter.compare(a.title, b.title) }
-            SortType.EPISODE_DESC -> playlistVideos.sortedWith { a, b -> EpisodeSorter.compare(b.title, a.title) }
-            SortType.NAME_ASC -> playlistVideos.sortedBy { it.title.lowercase() }
-            SortType.NAME_DESC -> playlistVideos.sortedByDescending { it.title.lowercase() }
-            SortType.DATE_DESC -> playlistVideos.sortedByDescending { it.dateAdded }
-            SortType.DATE_ASC -> playlistVideos.sortedBy { it.dateAdded }
-            SortType.DURATION_DESC -> playlistVideos.sortedByDescending { it.duration }
-            SortType.DURATION_ASC -> playlistVideos.sortedBy { it.duration }
-            SortType.SIZE_DESC -> playlistVideos.sortedByDescending { it.size }
-            SortType.SIZE_ASC -> playlistVideos.sortedBy { it.size }
+    val sortedPlaylistVideos by produceState(initialValue = playlistVideos, playlistVideos, playlistSort) {
+        value = withContext(Dispatchers.Default) {
+            viewModel.sortVideosList(playlistVideos, playlistSort)
         }
     }
 

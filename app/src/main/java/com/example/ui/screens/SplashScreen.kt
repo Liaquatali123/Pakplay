@@ -50,19 +50,8 @@ import kotlinx.coroutines.delay
 fun SplashScreen(
     onSplashComplete: () -> Unit
 ) {
-    val infiniteTransition = rememberInfiniteTransition(label = "pulse")
-    val scale by infiniteTransition.animateFloat(
-        initialValue = 0.94f,
-        targetValue = 1.06f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1000, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "pulse_scale"
-    )
-
     LaunchedEffect(Unit) {
-        delay(600)
+        delay(150)
         onSplashComplete()
     }
 
@@ -87,9 +76,7 @@ fun SplashScreen(
         ) {
             // App Logo
             Surface(
-                modifier = Modifier
-                    .size(110.dp)
-                    .scale(scale),
+                modifier = Modifier.size(110.dp),
                 shape = RoundedCornerShape(28.dp),
                 color = Color.Transparent,
                 shadowElevation = 12.dp

@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,6 +32,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -41,12 +43,33 @@ import coil.request.ImageRequest
 import com.example.data.local.entity.VideoEntity
 import com.example.ui.theme.CyanNeon
 
+private val ContinueWatchingGradient = Brush.verticalGradient(
+    listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f)),
+    startY = 40f
+)
+
 @Composable
 fun ContinueWatchingCard(
     video: VideoEntity,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val thumbWidthPx = remember(density) { with(density) { 220.dp.roundToPx() } }
+    val thumbHeightPx = remember(density) { with(density) { 125.dp.roundToPx() } }
+    val cacheKey = "video_thumb_${video.id}_${video.dateModified}"
+    val imageRequest = remember(context, video.id, video.dateModified, video.thumbnailUri, video.path, thumbWidthPx, thumbHeightPx) {
+        ImageRequest.Builder(context)
+            .data(video.thumbnailUri ?: video.path)
+            .size(thumbWidthPx, thumbHeightPx)
+            .memoryCacheKey(cacheKey)
+            .diskCacheKey(cacheKey)
+            .crossfade(false)
+            .allowHardware(true)
+            .build()
+    }
+
     Card(
         modifier = modifier
             .width(220.dp)
@@ -66,10 +89,7 @@ fun ContinueWatchingCard(
                     .background(MaterialTheme.colorScheme.surfaceVariant)
             ) {
                 AsyncImage(
-                    model = ImageRequest.Builder(LocalContext.current)
-                        .data(video.thumbnailUri ?: video.path)
-                        .crossfade(true)
-                        .build(),
+                    model = imageRequest,
                     contentDescription = video.title,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
@@ -79,12 +99,7 @@ fun ContinueWatchingCard(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f)),
-                                startY = 40f
-                            )
-                        )
+                        .background(ContinueWatchingGradient)
                 )
 
                 // Circular play icon in center

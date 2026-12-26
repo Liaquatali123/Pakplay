@@ -10,6 +10,7 @@ import coil.memory.MemoryCache
 import coil.disk.DiskCache
 import coil.decode.VideoFrameDecoder
 import com.example.data.local.AppDatabase
+import com.example.data.media.MediaStoreThumbnailFetcher
 import com.example.data.preferences.AppSettings
 import com.example.data.repository.VideoRepository
 import com.example.data.scanner.MediaScanner
@@ -40,6 +41,7 @@ class PakPlayApplication : Application(), ImageLoaderFactory {
                     .build()
             }
             .components {
+                add(MediaStoreThumbnailFetcher.Factory(appContext))
                 add(VideoFrameDecoder.Factory())
             }
             .crossfade(false)

@@ -1,7 +1,5 @@
 package com.example.util
 
-import java.util.Locale
-
 /**
  * Natural and Episode Order Comparator.
  *
@@ -67,6 +65,34 @@ object EpisodeSorter {
     }
 
     /**
+     * Sorts [items] by episode order using a Schwartzian transform so regex extraction
+     * runs exactly once per item ($O(N)$) instead of on every comparator call ($O(N \log N)$).
+     */
+    fun <T> sortByEpisode(
+        items: List<T>,
+        descending: Boolean = false,
+        titleSelector: (T) -> String
+    ): List<T> {
+        if (items.size <= 1) return items
+        val decorated = items.map { item ->
+            val title = titleSelector(item)
+            IndexedTitle(item, title, extractEpisodeData(title))
+        }
+        val sorted = if (descending) {
+            decorated.sortedWith { a, b -> compareData(b.data, b.title, a.data, a.title) }
+        } else {
+            decorated.sortedWith { a, b -> compareData(a.data, a.title, b.data, b.title) }
+        }
+        return sorted.map { it.item }
+    }
+
+    private class IndexedTitle<T>(
+        val item: T,
+        val title: String,
+        val data: EpisodeData
+    )
+
+    /**
      * Extracts a display label for the episode if recognized (e.g., "Ep. 5", "S1:E2", "#12").
      */
     fun getEpisodeBadge(title: String): String? {
@@ -94,9 +120,15 @@ object EpisodeSorter {
      * Ascending: Episode 1 -> Episode 2 -> Episode 10 -> Episode 50.
      */
     fun compare(title1: String, title2: String): Int {
-        val data1 = extractEpisodeData(title1)
-        val data2 = extractEpisodeData(title2)
+        return compareData(extractEpisodeData(title1), title1, extractEpisodeData(title2), title2)
+    }
 
+    private fun compareData(
+        data1: EpisodeData,
+        title1: String,
+        data2: EpisodeData,
+        title2: String
+    ): Int {
         // Compare seasons if both have seasons
         if (data1.season != null && data2.season != null && data1.season != data2.season) {
             return data1.season.compareTo(data2.season)
@@ -114,8 +146,8 @@ object EpisodeSorter {
     }
 
     /**
-     * Natural Alphanumeric String comparison.
-     * Treats runs of digits as numerical values rather than individual ASCII characters.
+     * Allocation-free Natural Alphanumeric String comparison.
+     * Treats runs of digits as numerical values without creating substrings.
      */
     fun naturalCompare(s1: String, s2: String): Int {
         var i1 = 0
@@ -128,26 +160,28 @@ object EpisodeSorter {
             val c2 = s2[i2]
 
             if (c1.isDigit() && c2.isDigit()) {
-                // Read continuous digits from s1
                 var end1 = i1
                 while (end1 < len1 && s1[end1].isDigit()) end1++
-                // Read continuous digits from s2
                 var end2 = i2
                 while (end2 < len2 && s2[end2].isDigit()) end2++
 
-                val strNum1 = s1.substring(i1, end1).trimStart('0')
-                val strNum2 = s2.substring(i2, end2).trimStart('0')
+                var start1 = i1
+                while (start1 < end1 && s1[start1] == '0') start1++
+                var start2 = i2
+                while (start2 < end2 && s2[start2] == '0') start2++
 
-                val nLen1 = strNum1.length
-                val nLen2 = strNum2.length
-
+                val nLen1 = end1 - start1
+                val nLen2 = end2 - start2
                 if (nLen1 != nLen2) {
                     return nLen1.compareTo(nLen2)
                 }
 
-                val cmp = strNum1.compareTo(strNum2)
-                if (cmp != 0) {
-                    return cmp
+                for (k in 0 until nLen1) {
+                    val d1 = s1[start1 + k]
+                    val d2 = s2[start2 + k]
+                    if (d1 != d2) {
+                        return d1.compareTo(d2)
+                    }
                 }
 
                 // Tie-breaker on count of leading zeroes

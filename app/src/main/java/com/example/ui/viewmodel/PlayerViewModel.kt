@@ -12,6 +12,7 @@ import com.example.PakPlayApplication
 import com.example.data.local.entity.VideoEntity
 import com.example.data.preferences.AppSettings
 import com.example.player.AspectRatioMode
+import com.example.player.PlaybackPositionState
 import com.example.player.PlayerUiState
 import com.example.player.SubtitleParser
 import com.example.player.VideoPlayerController
@@ -36,6 +37,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     )
 
     val playerUiState: StateFlow<PlayerUiState> = playerController.uiState
+    val positionState: StateFlow<PlaybackPositionState> = playerController.positionState
 
     private val _playlistVideos = MutableStateFlow<List<VideoEntity>>(emptyList())
     val playlistVideos: StateFlow<List<VideoEntity>> = _playlistVideos.asStateFlow()

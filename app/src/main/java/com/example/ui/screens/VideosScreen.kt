@@ -75,7 +75,7 @@ fun VideosScreen(
                     MultiSelectActionBar(
                         selectedCount = selectedIds.size,
                         onSelectAll = { viewModel.selectAll(videos) },
-                        onFavorite = { viewModel.favoriteSelectedVideos(isFavorite = false) },
+                        onFavorite = { viewModel.favoriteSelectedVideos(isFavorite = true) },
                         onAddToPlaylist = {
                             if (videos.isNotEmpty()) {
                                 selectedVideoForPlaylist = videos.firstOrNull { selectedIds.contains(it.id) }

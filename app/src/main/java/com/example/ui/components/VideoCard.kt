@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,6 +56,15 @@ import com.example.data.local.entity.VideoEntity
 import com.example.ui.theme.CyanNeon
 import com.example.ui.theme.PurpleElectric
 import com.example.util.EpisodeSorter
+
+private val ThumbnailOverlayGradient = Brush.verticalGradient(
+    listOf(Color.Transparent, Color.Black.copy(alpha = 0.8f)),
+    startY = 50f
+)
+
+private val SelectedCardBorderBrush = Brush.horizontalGradient(
+    listOf(CyanNeon, PurpleElectric)
+)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -75,6 +85,25 @@ fun VideoCard(
 ) {
     var showMenu by remember { mutableStateOf(false) }
     val episodeBadge = remember(video.title) { EpisodeSorter.getEpisodeBadge(video.title) }
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val thumbWidthPx = remember(density, isGrid) {
+        with(density) { (if (isGrid) 220.dp else 110.dp).roundToPx() }
+    }
+    val thumbHeightPx = remember(density, isGrid) {
+        with(density) { (if (isGrid) 138.dp else 70.dp).roundToPx() }
+    }
+    val cacheKey = "video_thumb_${video.id}_${video.dateModified}"
+    val imageRequest = remember(context, video.id, video.dateModified, video.thumbnailUri, video.path, thumbWidthPx, thumbHeightPx) {
+        ImageRequest.Builder(context)
+            .data(video.thumbnailUri ?: video.path)
+            .size(thumbWidthPx, thumbHeightPx)
+            .memoryCacheKey(cacheKey)
+            .diskCacheKey(cacheKey)
+            .crossfade(false)
+            .allowHardware(true)
+            .build()
+    }
 
     if (isGrid) {
         Card(
@@ -92,7 +121,7 @@ fun VideoCard(
             ),
             shape = RoundedCornerShape(12.dp),
             border = if (isSelected) CardDefaults.outlinedCardBorder().copy(
-                brush = Brush.horizontalGradient(listOf(CyanNeon, PurpleElectric)),
+                brush = SelectedCardBorderBrush,
                 width = 2.dp
             ) else null
         ) {
@@ -105,13 +134,7 @@ fun VideoCard(
                         .background(MaterialTheme.colorScheme.surfaceVariant)
                 ) {
                     AsyncImage(
-                        model = ImageRequest.Builder(LocalContext.current)
-                            .data(video.thumbnailUri ?: video.path)
-                            .memoryCacheKey("video_thumb_${video.id}_${video.dateModified}")
-                            .diskCacheKey("video_thumb_${video.id}_${video.dateModified}")
-                            .crossfade(false)
-                            .allowHardware(true)
-                            .build(),
+                        model = imageRequest,
                         contentDescription = video.title,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
@@ -121,12 +144,7 @@ fun VideoCard(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(Color.Transparent, Color.Black.copy(alpha = 0.8f)),
-                                    startY = 50f
-                                )
-                            )
+                            .background(ThumbnailOverlayGradient)
                     )
 
                     // Selection indicator
@@ -259,17 +277,19 @@ fun VideoCard(
                                 )
                             }
 
-                            VideoCardDropdownMenu(
-                                expanded = showMenu,
-                                onDismiss = { showMenu = false },
-                                isFavorite = video.isFavorite,
-                                onFavoriteToggle = onFavoriteToggle,
-                                onShare = onShare,
-                                onRename = onRename,
-                                onDelete = onDelete,
-                                onAddToPlaylist = onAddToPlaylist,
-                                onShowInfo = onShowInfo
-                            )
+                            if (showMenu) {
+                                VideoCardDropdownMenu(
+                                    expanded = true,
+                                    onDismiss = { showMenu = false },
+                                    isFavorite = video.isFavorite,
+                                    onFavoriteToggle = onFavoriteToggle,
+                                    onShare = onShare,
+                                    onRename = onRename,
+                                    onDelete = onDelete,
+                                    onAddToPlaylist = onAddToPlaylist,
+                                    onShowInfo = onShowInfo
+                                )
+                            }
                         }
                     }
                 }
@@ -307,10 +327,7 @@ fun VideoCard(
                         .background(MaterialTheme.colorScheme.surfaceVariant)
                 ) {
                     AsyncImage(
-                        model = ImageRequest.Builder(LocalContext.current)
-                            .data(video.thumbnailUri ?: video.path)
-                            .crossfade(true)
-                            .build(),
+                        model = imageRequest,
                         contentDescription = video.title,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
@@ -440,17 +457,19 @@ fun VideoCard(
                         )
                     }
 
-                    VideoCardDropdownMenu(
-                        expanded = showMenu,
-                        onDismiss = { showMenu = false },
-                        isFavorite = video.isFavorite,
-                        onFavoriteToggle = onFavoriteToggle,
-                        onShare = onShare,
-                        onRename = onRename,
-                        onDelete = onDelete,
-                        onAddToPlaylist = onAddToPlaylist,
-                        onShowInfo = onShowInfo
-                    )
+                    if (showMenu) {
+                        VideoCardDropdownMenu(
+                            expanded = true,
+                            onDismiss = { showMenu = false },
+                            isFavorite = video.isFavorite,
+                            onFavoriteToggle = onFavoriteToggle,
+                            onShare = onShare,
+                            onRename = onRename,
+                            onDelete = onDelete,
+                            onAddToPlaylist = onAddToPlaylist,
+                            onShowInfo = onShowInfo
+                        )
+                    }
                 }
             }
         }

@@ -19,6 +19,8 @@ class VideoRepository(
     private val mediaScanner: MediaScanner
 ) {
     val allVideos: Flow<List<VideoEntity>> = videoDao.getAllVideos()
+    val totalVideoCount: Flow<Int> = videoDao.getVideoCount()
+    val favoriteCount: Flow<Int> = videoDao.getFavoriteCount()
     val recentlyPlayed: Flow<List<VideoEntity>> = videoDao.getRecentlyPlayed()
     val recentlyAdded: Flow<List<VideoEntity>> = videoDao.getRecentlyAdded()
     val continueWatching: Flow<List<VideoEntity>> = videoDao.getContinueWatching()
@@ -43,6 +45,12 @@ class VideoRepository(
         videoDao.setFavorite(id, !currentStatus)
     }
 
+    suspend fun setFavoriteForVideos(ids: Collection<Long>, isFavorite: Boolean) {
+        if (ids.isNotEmpty()) {
+            videoDao.setFavoriteForIds(ids.toList(), isFavorite)
+        }
+    }
+
     suspend fun updatePlaybackProgress(id: Long, position: Long, duration: Long) {
         val percentage = if (duration > 0) ((position * 100) / duration).toInt().coerceIn(0, 100) else 0
         videoDao.updatePlaybackProgress(
@@ -59,6 +67,12 @@ class VideoRepository(
 
     suspend fun deleteVideo(id: Long) {
         videoDao.deleteVideoById(id)
+    }
+
+    suspend fun deleteVideos(ids: Collection<Long>) {
+        if (ids.isNotEmpty()) {
+            videoDao.deleteVideosByIds(ids.toList())
+        }
     }
 
     suspend fun clearHistory() {
@@ -91,10 +105,15 @@ class VideoRepository(
         )
     }
 
-    suspend fun addVideosToPlaylist(playlistId: Long, videoIds: List<Long>) {
-        videoIds.forEach { vid ->
-            addVideoToPlaylist(playlistId, vid)
+    suspend fun addVideosToPlaylist(playlistId: Long, videoIds: Collection<Long>) {
+        if (videoIds.isEmpty()) return
+        val items = videoIds.map { vid ->
+            PlaylistItemEntity(
+                playlistId = playlistId,
+                videoId = vid
+            )
         }
+        playlistDao.insertPlaylistItems(items)
     }
 
 

@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import com.example.data.local.dao.FolderSummary
 import com.example.ui.theme.CyanNeon
 import com.example.ui.theme.PurpleElectric
+import com.example.util.FormatUtils
 
 @Composable
 fun FolderCard(
@@ -81,8 +82,7 @@ fun FolderCard(
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(modifier = Modifier.height(2.dp))
-                val mb = folderSummary.totalSize / (1024.0 * 1024.0)
-                val sizeText = if (mb >= 1024) String.format("%.2f GB", mb / 1024.0) else String.format("%.1f MB", mb)
+                val sizeText = FormatUtils.formatSize(folderSummary.totalSize)
                 Text(
                     text = "${folderSummary.videoCount} video${if (folderSummary.videoCount > 1) "s" else ""} • $sizeText",
                     style = MaterialTheme.typography.bodySmall,

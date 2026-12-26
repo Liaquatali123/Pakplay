@@ -12,6 +12,9 @@ import java.nio.charset.Charset
 
 object SubtitleParser {
 
+    private val HTML_TAG_REGEX = Regex("<[^>]*>")
+    private val POSSIBLE_EXTENSIONS = listOf("srt", "vtt", "ass", "ssa", "en.srt", "sub")
+
     suspend fun parseSubtitleFromUri(
         context: Context,
         uri: Uri,
@@ -80,7 +83,40 @@ object SubtitleParser {
         } catch (e: Exception) {
             Log.e("SubtitleParser", "Error parsing subtitle from URI $uri", e)
         }
+        cues.sortBy { it.startTimeMs }
         return@withContext cues
+    }
+
+    /**
+     * Binary-search lookup for the active subtitle cue at [positionMs].
+     * Assumes [cues] are sorted by [SubtitleCue.startTimeMs].
+     */
+    fun findActiveCueText(cues: List<SubtitleCue>, positionMs: Long): String {
+        if (cues.isEmpty()) return ""
+        var low = 0
+        var high = cues.size - 1
+        var candidate = -1
+        while (low <= high) {
+            val mid = (low + high) ushr 1
+            val start = cues[mid].startTimeMs
+            if (start <= positionMs) {
+                candidate = mid
+                low = mid + 1
+            } else {
+                high = mid - 1
+            }
+        }
+        if (candidate == -1) return ""
+        // Check candidate and up to a few preceding cues in case of overlaps.
+        var idx = candidate
+        while (idx >= 0 && candidate - idx <= 4) {
+            val cue = cues[idx]
+            if (positionMs in cue.startTimeMs..cue.endTimeMs) {
+                return cue.text
+            }
+            idx--
+        }
+        return ""
     }
 
     private fun parseTimeCodeLine(line: String): Pair<Long, Long>? {
@@ -119,7 +155,7 @@ object SubtitleParser {
     }
 
     private fun cleanSubtitleHtml(text: String): String {
-        return text.replace(Regex("<[^>]*>"), "")
+        return HTML_TAG_REGEX.replace(text, "")
             .replace("{\\an8}", "")
             .replace("{\\an7}", "")
             .replace("{\\b1}", "")
@@ -135,8 +171,7 @@ object SubtitleParser {
             val parent = videoFile.parentFile ?: return null
             val nameWithoutExt = videoFile.nameWithoutExtension
 
-            val possibleExtensions = listOf("srt", "vtt", "ass", "ssa", "en.srt", "sub")
-            for (ext in possibleExtensions) {
+            for (ext in POSSIBLE_EXTENSIONS) {
                 val candidate = File(parent, "$nameWithoutExt.$ext")
                 if (candidate.exists()) return candidate
             }

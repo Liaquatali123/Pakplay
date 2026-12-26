@@ -77,9 +77,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -95,6 +95,7 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.example.data.local.entity.VideoEntity
 import com.example.player.AspectRatioMode
+import com.example.player.PlaybackPositionState
 import com.example.ui.components.AspectRatioDialog
 import com.example.ui.components.AudioTrackSelectorDialog
 import com.example.ui.components.GestureOverlay
@@ -105,6 +106,16 @@ import com.example.ui.components.VideoInfoDialog
 import com.example.ui.theme.CyanNeon
 import com.example.ui.theme.PurpleElectric
 import com.example.ui.viewmodel.PlayerViewModel
+import com.example.util.FormatUtils
+import kotlinx.coroutines.flow.StateFlow
+
+private val PlayerControlsScrimBrush = Brush.verticalGradient(
+    listOf(
+        Color.Black.copy(alpha = 0.8f),
+        Color.Transparent,
+        Color.Black.copy(alpha = 0.85f)
+    )
+)
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -131,11 +142,10 @@ fun PlayerScreen(
     val showVideoInfoDialog by playerViewModel.showVideoInfoDialog.collectAsStateWithLifecycle()
 
     var isLandscape by remember { mutableStateOf(false) }
-    var sliderPosition by remember { mutableFloatStateOf(0f) }
-    var isUserDraggingSlider by remember { mutableStateOf(false) }
+    var swipeSeekPreviewDeltaMs by remember { mutableStateOf<Long?>(null) }
 
     // Immersive Fullscreen, Screen On, and Volume Control Stream
-    DisposableEffect(Unit) {
+    DisposableEffect(settings.keepScreenOn) {
         playerViewModel.playerController.syncSystemVolume()
         val window = activity?.window
         if (window != null) {
@@ -146,13 +156,15 @@ fun PlayerScreen(
         activity?.volumeControlStream = android.media.AudioManager.STREAM_MUSIC
         if (settings.keepScreenOn) {
             activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
         onDispose {
             activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-            val window = activity?.window
-            if (window != null) {
-                val insetsController = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+            val disposeWindow = activity?.window
+            if (disposeWindow != null) {
+                val insetsController = androidx.core.view.WindowCompat.getInsetsController(disposeWindow, disposeWindow.decorView)
                 insetsController.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
             }
         }
@@ -178,7 +190,10 @@ fun PlayerScreen(
         AndroidView(
             modifier = Modifier
                 .fillMaxSize()
-                .scale(playerUiState.zoomScale),
+                .graphicsLayer {
+                    scaleX = playerUiState.zoomScale
+                    scaleY = playerUiState.zoomScale
+                },
             factory = { ctx ->
                 PlayerView(ctx).apply {
                     player = playerViewModel.playerController.getPlayer()
@@ -187,27 +202,16 @@ fun PlayerScreen(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT
                     )
-                    resizeMode = when (playerUiState.aspectRatioMode) {
-                        AspectRatioMode.FIT -> AspectRatioFrameLayout.RESIZE_MODE_FIT
-                        AspectRatioMode.CROP -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                        AspectRatioMode.STRETCH -> AspectRatioFrameLayout.RESIZE_MODE_FILL
-                        AspectRatioMode.RATIO_16_9 -> AspectRatioFrameLayout.RESIZE_MODE_FIXED_WIDTH
-                        AspectRatioMode.RATIO_4_3 -> AspectRatioFrameLayout.RESIZE_MODE_FIXED_HEIGHT
-                        AspectRatioMode.ORIGINAL -> AspectRatioFrameLayout.RESIZE_MODE_FIT
-                    }
+                    resizeMode = aspectRatioToResizeMode(playerUiState.aspectRatioMode)
                 }
             },
             update = { view ->
                 if (view.player == null) {
                     view.player = playerViewModel.playerController.getPlayer()
                 }
-                view.resizeMode = when (playerUiState.aspectRatioMode) {
-                    AspectRatioMode.FIT -> AspectRatioFrameLayout.RESIZE_MODE_FIT
-                    AspectRatioMode.CROP -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                    AspectRatioMode.STRETCH -> AspectRatioFrameLayout.RESIZE_MODE_FILL
-                    AspectRatioMode.RATIO_16_9 -> AspectRatioFrameLayout.RESIZE_MODE_FIXED_WIDTH
-                    AspectRatioMode.RATIO_4_3 -> AspectRatioFrameLayout.RESIZE_MODE_FIXED_HEIGHT
-                    AspectRatioMode.ORIGINAL -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+                val targetMode = aspectRatioToResizeMode(playerUiState.aspectRatioMode)
+                if (view.resizeMode != targetMode) {
+                    view.resizeMode = targetMode
                 }
             },
             onReset = { view ->
@@ -229,30 +233,37 @@ fun PlayerScreen(
             },
             onVolumeDelta = { delta -> playerViewModel.changeVolumeBy(delta) },
             onHorizontalSwipeSeek = { deltaMs -> playerViewModel.seekRelative(deltaMs) },
+            onHorizontalSwipeSeekPreview = { deltaMs -> swipeSeekPreviewDeltaMs = deltaMs },
             onZoomChange = { scale -> playerViewModel.setZoomScale(scale) }
         )
 
-        // Subtitle Overlay
-        if (playerUiState.activeSubtitleText.isNotBlank()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = if (playerUiState.showControls) 90.dp else 24.dp)
-                    .padding(horizontal = 16.dp),
-                contentAlignment = Alignment.Center
-            ) {
+        // Isolated Subtitle Overlay (only recomposes when subtitle cue changes)
+        PlayerSubtitleOverlay(
+            positionStateFlow = playerViewModel.positionState,
+            showControls = playerUiState.showControls,
+            subtitleFontSize = settings.subtitleFontSize,
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
+
+        // Lightweight horizontal swipe seek preview overlay (avoids seeking during drag)
+        swipeSeekPreviewDeltaMs?.let { deltaMs ->
+            val currentPos = playerViewModel.positionState.value.currentPositionMs
+            val duration = playerViewModel.positionState.value.durationMs
+            val targetPos = (currentPos + deltaMs).coerceIn(0L, duration.coerceAtLeast(0L))
+            val deltaSeconds = deltaMs / 1000L
+            val deltaSign = if (deltaSeconds >= 0L) "+" else ""
+            Box(modifier = Modifier.align(Alignment.Center)) {
                 Surface(
-                    color = Color.Black.copy(alpha = 0.75f),
-                    shape = RoundedCornerShape(6.dp)
+                    color = Color.Black.copy(alpha = 0.85f),
+                    shape = RoundedCornerShape(12.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, CyanNeon.copy(alpha = 0.5f))
                 ) {
                     Text(
-                        text = playerUiState.activeSubtitleText,
+                        text = "${FormatUtils.formatTime(targetPos)}  ($deltaSign${deltaSeconds}s)",
                         color = Color.White,
-                        fontSize = settings.subtitleFontSize.sp,
-                        fontWeight = FontWeight.Medium,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
                     )
                 }
             }
@@ -402,15 +413,7 @@ fun PlayerScreen(
                     ) {
                         playerViewModel.toggleControls()
                     }
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color.Black.copy(alpha = 0.8f),
-                                Color.Transparent,
-                                Color.Black.copy(alpha = 0.85f)
-                            )
-                        )
-                    )
+                    .background(PlayerControlsScrimBrush)
             ) {
                 // Top Control Bar
                 Row(
@@ -615,50 +618,11 @@ fun PlayerScreen(
                         .navigationBarsPadding()
                         .padding(horizontal = 14.dp, vertical = 8.dp)
                 ) {
-                    // Scrubber with timestamps
-                    val currentPos = if (isUserDraggingSlider) sliderPosition.toLong() else playerUiState.currentPositionMs
-                    val totalDur = playerUiState.durationMs
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = formatTime(currentPos),
-                            color = Color.White,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-
-                        Slider(
-                            value = if (totalDur > 0) currentPos.toFloat() else 0f,
-                            onValueChange = {
-                                isUserDraggingSlider = true
-                                sliderPosition = it
-                            },
-                            onValueChangeFinished = {
-                                playerViewModel.seekTo(sliderPosition.toLong())
-                                isUserDraggingSlider = false
-                            },
-                            valueRange = 0f..(if (totalDur > 0) totalDur.toFloat() else 1f),
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(horizontal = 8.dp)
-                                .testTag("player_seek_bar"),
-                            colors = SliderDefaults.colors(
-                                thumbColor = CyanNeon,
-                                activeTrackColor = CyanNeon,
-                                inactiveTrackColor = Color.White.copy(alpha = 0.3f)
-                            )
-                        )
-
-                        Text(
-                            text = formatTime(totalDur),
-                            color = Color.White.copy(alpha = 0.8f),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
+                    // Isolated scrubber with timestamps (only recomposes on position ticks)
+                    PlayerSeekBarSection(
+                        positionStateFlow = playerViewModel.positionState,
+                        onSeekTo = { targetMs -> playerViewModel.seekTo(targetMs) }
+                    )
 
                     // Bottom Action Icons Row
                     Row(
@@ -843,14 +807,100 @@ fun PlayerScreen(
     }
 }
 
-private fun formatTime(millis: Long): String {
-    val totalSeconds = (millis / 1000).coerceAtLeast(0L)
-    val hours = totalSeconds / 3600
-    val minutes = (totalSeconds % 3600) / 60
-    val seconds = totalSeconds % 60
-    return if (hours > 0) {
-        String.format("%d:%02d:%02d", hours, minutes, seconds)
-    } else {
-        String.format("%02d:%02d", minutes, seconds)
+@OptIn(UnstableApi::class)
+private fun aspectRatioToResizeMode(mode: AspectRatioMode): Int = when (mode) {
+    AspectRatioMode.FIT -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+    AspectRatioMode.CROP -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+    AspectRatioMode.STRETCH -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+    AspectRatioMode.RATIO_16_9 -> AspectRatioFrameLayout.RESIZE_MODE_FIXED_WIDTH
+    AspectRatioMode.RATIO_4_3 -> AspectRatioFrameLayout.RESIZE_MODE_FIXED_HEIGHT
+    AspectRatioMode.ORIGINAL -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+}
+
+@Composable
+private fun PlayerSubtitleOverlay(
+    positionStateFlow: StateFlow<PlaybackPositionState>,
+    showControls: Boolean,
+    subtitleFontSize: Int,
+    modifier: Modifier = Modifier
+) {
+    val positionState by positionStateFlow.collectAsStateWithLifecycle()
+    val text = positionState.activeSubtitleText
+    if (text.isBlank()) return
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(bottom = if (showControls) 90.dp else 24.dp)
+            .padding(horizontal = 16.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            color = Color.Black.copy(alpha = 0.75f),
+            shape = RoundedCornerShape(6.dp)
+        ) {
+            Text(
+                text = text,
+                color = Color.White,
+                fontSize = subtitleFontSize.sp,
+                fontWeight = FontWeight.Medium,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun PlayerSeekBarSection(
+    positionStateFlow: StateFlow<PlaybackPositionState>,
+    onSeekTo: (Long) -> Unit
+) {
+    val positionState by positionStateFlow.collectAsStateWithLifecycle()
+    var sliderPosition by remember { mutableFloatStateOf(0f) }
+    var isUserDraggingSlider by remember { mutableStateOf(false) }
+
+    val currentPos = if (isUserDraggingSlider) sliderPosition.toLong() else positionState.currentPositionMs
+    val totalDur = positionState.durationMs
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = FormatUtils.formatTime(currentPos),
+            color = Color.White,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium
+        )
+
+        Slider(
+            value = if (totalDur > 0L) currentPos.toFloat() else 0f,
+            onValueChange = {
+                isUserDraggingSlider = true
+                sliderPosition = it
+            },
+            onValueChangeFinished = {
+                onSeekTo(sliderPosition.toLong())
+                isUserDraggingSlider = false
+            },
+            valueRange = 0f..(if (totalDur > 0L) totalDur.toFloat() else 1f),
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 8.dp)
+                .testTag("player_seek_bar"),
+            colors = SliderDefaults.colors(
+                thumbColor = CyanNeon,
+                activeTrackColor = CyanNeon,
+                inactiveTrackColor = Color.White.copy(alpha = 0.3f)
+            )
+        )
+
+        Text(
+            text = FormatUtils.formatTime(totalDur),
+            color = Color.White.copy(alpha = 0.8f),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium
+        )
     }
 }

@@ -62,6 +62,10 @@ import com.example.ui.viewmodel.MainViewModel
 import com.example.ui.viewmodel.SortType
 import com.example.util.EpisodeSorter
 
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FolderDetailScreen(
@@ -72,28 +76,17 @@ fun FolderDetailScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val allVideos by viewModel.allVideosRaw.collectAsStateWithLifecycle(emptyList())
-    val folderVideos = remember(allVideos, folderName) {
-        allVideos.filter { it.folder.equals(folderName, ignoreCase = true) }
-    }
+    val folderVideosFlow = remember(folderName) { viewModel.repository.getVideosByFolder(folderName) }
+    val folderVideos by folderVideosFlow.collectAsStateWithLifecycle(emptyList())
     val isGridView by viewModel.isGridView.collectAsStateWithLifecycle()
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
 
     var folderSort by remember { mutableStateOf(SortType.EPISODE_ASC) }
     var showSortSheet by remember { mutableStateOf(false) }
 
-    val sortedFolderVideos = remember(folderVideos, folderSort) {
-        when (folderSort) {
-            SortType.EPISODE_ASC -> folderVideos.sortedWith { a, b -> EpisodeSorter.compare(a.title, b.title) }
-            SortType.EPISODE_DESC -> folderVideos.sortedWith { a, b -> EpisodeSorter.compare(b.title, a.title) }
-            SortType.NAME_ASC -> folderVideos.sortedBy { it.title.lowercase() }
-            SortType.NAME_DESC -> folderVideos.sortedByDescending { it.title.lowercase() }
-            SortType.DATE_DESC -> folderVideos.sortedByDescending { it.dateAdded }
-            SortType.DATE_ASC -> folderVideos.sortedBy { it.dateAdded }
-            SortType.DURATION_DESC -> folderVideos.sortedByDescending { it.duration }
-            SortType.DURATION_ASC -> folderVideos.sortedBy { it.duration }
-            SortType.SIZE_DESC -> folderVideos.sortedByDescending { it.size }
-            SortType.SIZE_ASC -> folderVideos.sortedBy { it.size }
+    val sortedFolderVideos by produceState(initialValue = folderVideos, folderVideos, folderSort) {
+        value = withContext(Dispatchers.Default) {
+            viewModel.sortVideosList(folderVideos, folderSort)
         }
     }
 

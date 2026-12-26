@@ -92,13 +92,13 @@ fun HomeScreen(
     val continueWatching by viewModel.continueWatching.collectAsStateWithLifecycle()
     val recentlyAdded by viewModel.recentlyAdded.collectAsStateWithLifecycle()
     val recentlyPlayed by viewModel.recentlyPlayed.collectAsStateWithLifecycle()
-    val allVideos by viewModel.allVideosRaw.collectAsStateWithLifecycle(emptyList())
+    val totalVideoCount by viewModel.totalVideoCount.collectAsStateWithLifecycle()
+    val favoriteCount by viewModel.favoriteCount.collectAsStateWithLifecycle()
     val folderSummaries by viewModel.folderSummaries.collectAsStateWithLifecycle()
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
     val isScanning by viewModel.isScanning.collectAsStateWithLifecycle()
     val isGridView by viewModel.isGridView.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
-    val filteredVideos by viewModel.filteredVideos.collectAsStateWithLifecycle()
     val sortType by viewModel.sortType.collectAsStateWithLifecycle()
     val filterOptions by viewModel.filterOptions.collectAsStateWithLifecycle()
 
@@ -163,7 +163,7 @@ fun HomeScreen(
                                 color = MaterialTheme.colorScheme.onBackground
                             )
                             Text(
-                                text = "${allVideos.size} videos on device",
+                                text = "$totalVideoCount videos on device",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -231,54 +231,17 @@ fun HomeScreen(
 
             // Instant In-Place Search Results (when searching)
             if (searchQuery.isNotBlank()) {
-                item {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 18.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Search Results (${filteredVideos.size})",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                        TextButton(onClick = { viewModel.setSearchQuery("") }) {
-                            Text("Clear", color = CyanNeon, fontSize = 13.sp)
-                        }
-                    }
-                }
-
-                if (filteredVideos.isEmpty()) {
-                    item {
-                        EmptyStateView(
-                            icon = Icons.Default.Search,
-                            title = "No Matching Videos",
-                            description = "No videos match \"$searchQuery\". Try checking your spelling.",
-                            actionButtonText = "Clear Search",
-                            onActionClick = { viewModel.setSearchQuery("") }
-                        )
-                    }
-                } else {
-                    items(filteredVideos, key = { "home_search_${it.id}" }) { video ->
-                        VideoCard(
-                            video = video,
-                            isGrid = false,
-                            isSelected = false,
-                            isSelectionMode = false,
-                            onClick = { onPlayVideo(video) },
-                            onLongClick = {},
-                            onFavoriteToggle = { viewModel.toggleFavorite(video) },
-                            onShare = { viewModel.shareVideo(context, video) },
-                            onRename = { videoToRename = video },
-                            onDelete = { viewModel.deleteVideo(video) },
-                            onAddToPlaylist = { selectedVideoForPlaylist = video },
-                            onShowInfo = { selectedVideoForInfo = video },
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-                        )
-                    }
+                item(key = "home_search_results") {
+                    HomeSearchResultsSection(
+                        searchQuery = searchQuery,
+                        viewModel = viewModel,
+                        onClearSearch = { viewModel.setSearchQuery("") },
+                        onPlayVideo = onPlayVideo,
+                        onShare = { viewModel.shareVideo(context, it) },
+                        onRename = { videoToRename = it },
+                        onAddToPlaylist = { selectedVideoForPlaylist = it },
+                        onShowInfo = { selectedVideoForInfo = it }
+                    )
                 }
             } else {
                 // Continue Watching Carousel
@@ -332,7 +295,7 @@ fun HomeScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             QuickCategoryButton(
                                 title = "All Videos",
-                                count = "${allVideos.size}",
+                                count = "$totalVideoCount",
                                 icon = Icons.Default.VideoLibrary,
                                 tint = CyanNeon,
                                 modifier = Modifier.weight(1f),
@@ -358,7 +321,7 @@ fun HomeScreen(
                             )
                             QuickCategoryButton(
                                 title = "Favorites",
-                                count = "${allVideos.count { it.isFavorite }}",
+                                count = "$favoriteCount",
                                 icon = Icons.Default.Favorite,
                                 tint = Color(0xFFFF3366),
                                 modifier = Modifier.weight(1f),
@@ -479,7 +442,7 @@ fun HomeScreen(
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                         )
                     }
-                } else if (allVideos.isEmpty() && isScanning) {
+                } else if (totalVideoCount == 0 && isScanning) {
                     item {
                         Box(
                             modifier = Modifier
@@ -505,7 +468,7 @@ fun HomeScreen(
                             }
                         }
                     }
-                } else if (allVideos.isEmpty() && !isScanning) {
+                } else if (totalVideoCount == 0 && !isScanning) {
                     item {
                         EmptyStateView(
                             icon = Icons.Default.VideoLibrary,
@@ -522,11 +485,12 @@ fun HomeScreen(
 
     // Dialogs
     if (showSortFilterSheet) {
+        val availableFolders = remember(folderSummaries) { folderSummaries.map { it.folder } }
         SortFilterBottomSheet(
             sheetState = sortFilterSheetState,
             currentSort = sortType,
             currentFilter = filterOptions,
-            availableFolders = folderSummaries.map { it.folder },
+            availableFolders = availableFolders,
             onApply = { sort, filter ->
                 viewModel.setSortType(sort)
                 viewModel.setFilterOptions(filter)
@@ -617,6 +581,70 @@ fun QuickCategoryButton(
                 fontWeight = FontWeight.Bold,
                 color = tint
             )
+        }
+    }
+}
+
+@Composable
+private fun HomeSearchResultsSection(
+    searchQuery: String,
+    viewModel: MainViewModel,
+    onClearSearch: () -> Unit,
+    onPlayVideo: (VideoEntity) -> Unit,
+    onShare: (VideoEntity) -> Unit,
+    onRename: (VideoEntity) -> Unit,
+    onAddToPlaylist: (VideoEntity) -> Unit,
+    onShowInfo: (VideoEntity) -> Unit
+) {
+    val filteredVideos by viewModel.filteredVideos.collectAsStateWithLifecycle()
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Search Results (${filteredVideos.size})",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            TextButton(onClick = onClearSearch) {
+                Text("Clear", color = CyanNeon, fontSize = 13.sp)
+            }
+        }
+
+        if (filteredVideos.isEmpty()) {
+            EmptyStateView(
+                icon = Icons.Default.Search,
+                title = "No Matching Videos",
+                description = "No videos match \"$searchQuery\". Try checking your spelling.",
+                actionButtonText = "Clear Search",
+                onActionClick = onClearSearch
+            )
+        } else {
+            filteredVideos.forEach { video ->
+                androidx.compose.runtime.key(video.id) {
+                    VideoCard(
+                        video = video,
+                        isGrid = false,
+                        isSelected = false,
+                        isSelectionMode = false,
+                        onClick = { onPlayVideo(video) },
+                        onLongClick = {},
+                        onFavoriteToggle = { viewModel.toggleFavorite(video) },
+                        onShare = { onShare(video) },
+                        onRename = { onRename(video) },
+                        onDelete = { viewModel.deleteVideo(video) },
+                        onAddToPlaylist = { onAddToPlaylist(video) },
+                        onShowInfo = { onShowInfo(video) },
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                    )
+                }
+            }
         }
     }
 }
