@@ -1,6 +1,6 @@
 {
-  "name": "Veyra Player",
-  "description": "Professional high-performance offline-first video player with hardware decoding, gesture controls, multi-track audio, subtitle support, and playlist management.",
+  "name": "VeyraPlay",
+  "description": "Fast, offline-first HD/4K video player with hardware acceleration, gesture controls, multi-track audio, subtitles, playlists, and Picture-in-Picture.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": []
 }

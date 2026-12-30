@@ -1,9 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item
-        android:width="66dp"
-        android:height="66dp"
-        android:drawable="@drawable/ic_pakplay_icon"
-        android:gravity="center" />
-</layer-list>
-
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer rounded neon-purple diamond/badge within safe zone (30..78) -->
+    <path
+        android:pathData="M42,30 L66,30 C72.6,30 78,35.4 78,42 L78,66 C78,72.6 72.6,78 66,78 L42,78 C35.4,78 30,72.6 30,66 L30,42 C30,35.4 35.4,30 42,30 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="30"
+                android:startY="30"
+                android:endX="78"
+                android:endY="78"
+                android:type="linear">
+                <item android:color="#FFD580FF" android:offset="0" />
+                <item android:color="#FFB026FF" android:offset="0.5" />
+                <item android:color="#FF6D28D9" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Crisp centered rounded play triangle -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M47,42.5 C47,40.4 49.3,39.1 51.1,40.2 L67.2,51.7 C68.9,52.8 68.9,55.2 67.2,56.3 L51.1,67.8 C49.3,68.9 47,67.6 47,65.5 Z" />
+</vector>
