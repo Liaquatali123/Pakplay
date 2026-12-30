@@ -1,11 +1,11 @@
 package com.veyraplay.videoplayer.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -28,7 +28,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -42,11 +41,9 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.veyraplay.videoplayer.data.local.entity.VideoEntity
 import com.veyraplay.videoplayer.ui.theme.CyanNeon
-
-private val ContinueWatchingGradient = Brush.verticalGradient(
-    listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f)),
-    startY = 40f
-)
+import com.veyraplay.videoplayer.ui.theme.GlassBorder
+import com.veyraplay.videoplayer.ui.theme.SurfaceContainerDark
+import com.veyraplay.videoplayer.ui.theme.ThumbnailBottomScrim
 
 @Composable
 fun ContinueWatchingCard(
@@ -56,8 +53,8 @@ fun ContinueWatchingCard(
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
-    val thumbWidthPx = remember(density) { with(density) { 220.dp.roundToPx() } }
-    val thumbHeightPx = remember(density) { with(density) { 125.dp.roundToPx() } }
+    val thumbWidthPx = remember(density) { with(density) { 244.dp.roundToPx() } }
+    val thumbHeightPx = remember(density) { with(density) { 142.dp.roundToPx() } }
     val cacheKey = "video_thumb_${video.id}_${video.dateModified}"
     val imageRequest = remember(context, video.id, video.dateModified, video.thumbnailUri, video.path, thumbWidthPx, thumbHeightPx) {
         ImageRequest.Builder(context)
@@ -72,20 +69,19 @@ fun ContinueWatchingCard(
 
     Card(
         modifier = modifier
-            .width(220.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .width(244.dp)
+            .clip(RoundedCornerShape(22.dp))
             .clickable(onClick = onClick)
             .testTag("continue_watching_${video.id}"),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
-        ),
-        shape = RoundedCornerShape(14.dp)
+        colors = CardDefaults.cardColors(containerColor = SurfaceContainerDark),
+        shape = RoundedCornerShape(22.dp),
+        border = BorderStroke(1.dp, GlassBorder)
     ) {
         Column {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(125.dp)
+                    .height(140.dp)
                     .background(MaterialTheme.colorScheme.surfaceVariant)
             ) {
                 AsyncImage(
@@ -95,49 +91,50 @@ fun ContinueWatchingCard(
                     modifier = Modifier.fillMaxSize()
                 )
 
-                // Dark gradient overlay
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(ContinueWatchingGradient)
+                        .background(ThumbnailBottomScrim)
                 )
 
-                // Circular play icon in center
+                // Frosted glowing play ring
                 Surface(
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(44.dp)
                         .align(Alignment.Center),
                     shape = CircleShape,
-                    color = CyanNeon.copy(alpha = 0.9f)
+                    color = Color(0x9905070C),
+                    border = BorderStroke(1.5.dp, CyanNeon.copy(alpha = 0.85f))
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Default.PlayArrow,
                             contentDescription = "Resume",
-                            tint = Color.Black,
-                            modifier = Modifier.size(22.dp)
+                            tint = CyanNeon,
+                            modifier = Modifier.size(24.dp)
                         )
                     }
                 }
 
-                // Remaining time / % text badge
+                // Glass % pill badge
                 Surface(
                     modifier = Modifier
-                        .padding(6.dp)
+                        .padding(8.dp)
                         .align(Alignment.BottomEnd),
-                    color = Color.Black.copy(alpha = 0.8f),
-                    shape = RoundedCornerShape(4.dp)
+                    color = Color(0xB805070C),
+                    shape = CircleShape,
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))
                 ) {
                     Text(
                         text = "${video.watchedPercentage}%",
                         color = CyanNeon,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
 
-                // Progress Bar
+                // Glowing slim progress rail
                 LinearProgressIndicator(
                     progress = { (video.watchedPercentage / 100f).coerceIn(0f, 1f) },
                     modifier = Modifier
@@ -145,25 +142,25 @@ fun ContinueWatchingCard(
                         .height(3.dp)
                         .align(Alignment.BottomCenter),
                     color = CyanNeon,
-                    trackColor = Color.White.copy(alpha = 0.25f)
+                    trackColor = Color.White.copy(alpha = 0.18f)
                 )
             }
 
-            Column(modifier = Modifier.padding(10.dp)) {
+            Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
                 Text(
                     text = video.title,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(3.dp))
                 val remainingMs = (video.duration - video.resumePosition).coerceAtLeast(0L)
-                val remSeconds = remainingMs / 1000
-                val remMins = remSeconds / 60
+                val remSeconds = remainingMs / 1000L
+                val remMins = remSeconds / 60L
                 Text(
-                    text = if (remMins > 0) "$remMins min remaining" else "${remSeconds}s remaining",
+                    text = if (remMins > 0L) "$remMins min left" else "${remSeconds}s left",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 11.sp

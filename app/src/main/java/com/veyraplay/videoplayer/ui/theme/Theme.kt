@@ -8,17 +8,18 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
 private val DarkColorScheme = darkColorScheme(
-    primary = PurpleElectric,
+    primary = CyanNeon,
     onPrimary = BackgroundDark,
     primaryContainer = SurfaceVariantDark,
     onPrimaryContainer = CyanGlow,
-    secondary = CyanNeon,
+    secondary = PurpleElectric,
     onSecondary = TextPrimaryDark,
     secondaryContainer = SurfaceContainerDark,
-    onSecondaryContainer = PurpleDim,
+    onSecondaryContainer = PurpleAccent,
     tertiary = AmberWarm,
     onTertiary = BackgroundDark,
     background = BackgroundDark,
@@ -28,6 +29,7 @@ private val DarkColorScheme = darkColorScheme(
     surfaceVariant = SurfaceVariantDark,
     onSurfaceVariant = TextSecondaryDark,
     surfaceContainer = SurfaceContainerDark,
+    surfaceContainerHigh = Color(0xFF171C2C),
     outline = CardBorderDark,
     error = CoralRed,
     onError = TextPrimaryDark

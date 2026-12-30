@@ -1,5 +1,6 @@
 package com.veyraplay.videoplayer.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -15,12 +16,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -53,14 +54,13 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.veyraplay.videoplayer.data.local.entity.VideoEntity
+import com.veyraplay.videoplayer.ui.theme.CoralRed
 import com.veyraplay.videoplayer.ui.theme.CyanNeon
+import com.veyraplay.videoplayer.ui.theme.GlassBorder
 import com.veyraplay.videoplayer.ui.theme.PurpleElectric
+import com.veyraplay.videoplayer.ui.theme.SurfaceContainerDark
+import com.veyraplay.videoplayer.ui.theme.ThumbnailBottomScrim
 import com.veyraplay.videoplayer.util.EpisodeSorter
-
-private val ThumbnailOverlayGradient = Brush.verticalGradient(
-    listOf(Color.Transparent, Color.Black.copy(alpha = 0.8f)),
-    startY = 50f
-)
 
 private val SelectedCardBorderBrush = Brush.horizontalGradient(
     listOf(CyanNeon, PurpleElectric)
@@ -88,10 +88,10 @@ fun VideoCard(
     val context = LocalContext.current
     val density = LocalDensity.current
     val thumbWidthPx = remember(density, isGrid) {
-        with(density) { (if (isGrid) 220.dp else 110.dp).roundToPx() }
+        with(density) { (if (isGrid) 220.dp else 118.dp).roundToPx() }
     }
     val thumbHeightPx = remember(density, isGrid) {
-        with(density) { (if (isGrid) 138.dp else 70.dp).roundToPx() }
+        with(density) { (if (isGrid) 138.dp else 72.dp).roundToPx() }
     }
     val cacheKey = "video_thumb_${video.id}_${video.dateModified}"
     val imageRequest = remember(context, video.id, video.dateModified, video.thumbnailUri, video.path, thumbWidthPx, thumbHeightPx) {
@@ -109,24 +109,23 @@ fun VideoCard(
         Card(
             modifier = modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(20.dp))
                 .combinedClickable(
                     onClick = onClick,
                     onLongClick = onLongClick
                 )
                 .testTag("video_card_${video.id}"),
             colors = CardDefaults.cardColors(
-                containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
-                else MaterialTheme.colorScheme.surfaceContainer
+                containerColor = if (isSelected) CyanNeon.copy(alpha = 0.14f) else SurfaceContainerDark
             ),
-            shape = RoundedCornerShape(12.dp),
-            border = if (isSelected) CardDefaults.outlinedCardBorder().copy(
-                brush = SelectedCardBorderBrush,
-                width = 2.dp
-            ) else null
+            shape = RoundedCornerShape(20.dp),
+            border = if (isSelected) {
+                BorderStroke(1.8.dp, SelectedCardBorderBrush)
+            } else {
+                BorderStroke(1.dp, GlassBorder)
+            }
         ) {
             Column {
-                // Thumbnail Box
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -140,14 +139,12 @@ fun VideoCard(
                         modifier = Modifier.fillMaxSize()
                     )
 
-                    // Overlay gradient
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(ThumbnailOverlayGradient)
+                            .background(ThumbnailBottomScrim)
                     )
 
-                    // Selection indicator
                     if (isSelectionMode) {
                         Box(
                             modifier = Modifier
@@ -155,8 +152,8 @@ fun VideoCard(
                                 .size(24.dp)
                                 .align(Alignment.TopStart)
                                 .background(
-                                    if (isSelected) CyanNeon else Color.Black.copy(alpha = 0.5f),
-                                    RoundedCornerShape(12.dp)
+                                    if (isSelected) CyanNeon else Color(0x9905070C),
+                                    CircleShape
                                 ),
                             contentAlignment = Alignment.Center
                         ) {
@@ -164,67 +161,64 @@ fun VideoCard(
                                 Icon(
                                     imageVector = Icons.Default.CheckCircle,
                                     contentDescription = "Selected",
-                                    tint = Color.Black,
+                                    tint = Color(0xFF05070C),
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
                         }
                     } else if (episodeBadge != null) {
-                        // Episode Badge (e.g. Ep. 1, Ep. 50, #12, S1:E2)
                         Surface(
                             modifier = Modifier
-                                .padding(6.dp)
+                                .padding(7.dp)
                                 .align(Alignment.TopStart),
-                            color = PurpleElectric.copy(alpha = 0.9f),
-                            shape = RoundedCornerShape(4.dp)
+                            color = PurpleElectric.copy(alpha = 0.88f),
+                            shape = CircleShape
                         ) {
                             Text(
                                 text = episodeBadge,
                                 color = Color.White,
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                             )
                         }
                     }
 
-                    // Resolution badge
                     if (video.resolutionLabel.isNotBlank()) {
                         Surface(
                             modifier = Modifier
-                                .padding(6.dp)
+                                .padding(7.dp)
                                 .align(Alignment.TopEnd),
-                            color = Color.Black.copy(alpha = 0.7f),
-                            shape = RoundedCornerShape(4.dp)
+                            color = Color(0xB805070C),
+                            shape = CircleShape,
+                            border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.16f))
                         ) {
                             Text(
                                 text = video.resolutionLabel,
                                 color = CyanNeon,
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                             )
                         }
                     }
 
-                    // Duration badge
                     Surface(
                         modifier = Modifier
-                            .padding(6.dp)
+                            .padding(7.dp)
                             .align(Alignment.BottomEnd),
-                        color = Color.Black.copy(alpha = 0.75f),
-                        shape = RoundedCornerShape(4.dp)
+                        color = Color(0xC205070C),
+                        shape = CircleShape
                     ) {
                         Text(
                             text = video.formattedDuration,
                             color = Color.White,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                         )
                     }
 
-                    // Watched progress bar at bottom of thumbnail
                     if (video.watchedPercentage > 0) {
                         LinearProgressIndicator(
                             progress = { video.watchedPercentage / 100f },
@@ -233,16 +227,15 @@ fun VideoCard(
                                 .height(3.dp)
                                 .align(Alignment.BottomCenter),
                             color = CyanNeon,
-                            trackColor = Color.White.copy(alpha = 0.3f)
+                            trackColor = Color.White.copy(alpha = 0.22f)
                         )
                     }
                 }
 
-                // Info Section
-                Column(modifier = Modifier.padding(10.dp)) {
+                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
                     Text(
                         text = video.title,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
@@ -296,34 +289,36 @@ fun VideoCard(
             }
         }
     } else {
-        // List Item Layout
         Card(
             modifier = modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(20.dp))
                 .combinedClickable(
                     onClick = onClick,
                     onLongClick = onLongClick
                 )
                 .testTag("video_card_list_${video.id}"),
             colors = CardDefaults.cardColors(
-                containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
-                else MaterialTheme.colorScheme.surfaceContainer
+                containerColor = if (isSelected) CyanNeon.copy(alpha = 0.14f) else SurfaceContainerDark
             ),
-            shape = RoundedCornerShape(12.dp)
+            shape = RoundedCornerShape(20.dp),
+            border = if (isSelected) {
+                BorderStroke(1.8.dp, SelectedCardBorderBrush)
+            } else {
+                BorderStroke(1.dp, GlassBorder)
+            }
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(8.dp),
+                    .padding(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Thumbnail
                 Box(
                     modifier = Modifier
-                        .width(110.dp)
-                        .height(70.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .width(118.dp)
+                        .height(72.dp)
+                        .clip(RoundedCornerShape(14.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant)
                 ) {
                     AsyncImage(
@@ -333,20 +328,19 @@ fun VideoCard(
                         modifier = Modifier.fillMaxSize()
                     )
 
-                    // Duration badge
                     Surface(
                         modifier = Modifier
-                            .padding(4.dp)
+                            .padding(5.dp)
                             .align(Alignment.BottomEnd),
-                        color = Color.Black.copy(alpha = 0.75f),
-                        shape = RoundedCornerShape(3.dp)
+                        color = Color(0xC205070C),
+                        shape = CircleShape
                     ) {
                         Text(
                             text = video.formattedDuration,
                             color = Color.White,
                             fontSize = 10.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
                         )
                     }
 
@@ -358,27 +352,27 @@ fun VideoCard(
                                 .height(3.dp)
                                 .align(Alignment.BottomCenter),
                             color = CyanNeon,
-                            trackColor = Color.White.copy(alpha = 0.3f)
+                            trackColor = Color.White.copy(alpha = 0.22f)
                         )
                     }
                 }
 
                 Spacer(modifier = Modifier.width(12.dp))
 
-                // Text Info
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.Center
                 ) {
                     Text(
                         text = video.title,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(5.dp))
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -386,28 +380,28 @@ fun VideoCard(
                         if (episodeBadge != null) {
                             Surface(
                                 color = PurpleElectric.copy(alpha = 0.85f),
-                                shape = RoundedCornerShape(3.dp)
+                                shape = CircleShape
                             ) {
                                 Text(
                                     text = episodeBadge,
                                     color = Color.White,
                                     fontSize = 9.sp,
                                     fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
                                 )
                             }
                         }
                         if (video.resolutionLabel.isNotBlank()) {
                             Surface(
-                                color = MaterialTheme.colorScheme.surfaceVariant,
-                                shape = RoundedCornerShape(3.dp)
+                                color = CyanNeon.copy(alpha = 0.14f),
+                                shape = CircleShape
                             ) {
                                 Text(
                                     text = video.resolutionLabel,
                                     color = CyanNeon,
                                     fontSize = 9.sp,
                                     fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
                                 )
                             }
                         }
@@ -431,29 +425,28 @@ fun VideoCard(
                     }
                 }
 
-                // Favorite and Menu
                 IconButton(
                     onClick = onFavoriteToggle,
-                    modifier = Modifier.size(36.dp)
+                    modifier = Modifier.size(34.dp)
                 ) {
                     Icon(
                         imageVector = if (video.isFavorite) Icons.Default.Favorite else Icons.Outlined.FavoriteBorder,
                         contentDescription = "Favorite",
-                        tint = if (video.isFavorite) Color(0xFFFF3366) else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp)
+                        tint = if (video.isFavorite) CoralRed else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(19.dp)
                     )
                 }
 
                 Box {
                     IconButton(
                         onClick = { showMenu = true },
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(34.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.MoreVert,
                             contentDescription = "Options",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(19.dp)
                         )
                     }
 

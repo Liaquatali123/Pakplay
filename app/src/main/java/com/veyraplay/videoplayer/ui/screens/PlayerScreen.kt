@@ -415,13 +415,21 @@ fun PlayerScreen(
                     }
                     .background(PlayerControlsScrimBrush)
             ) {
-                // Top Control Bar
-                Row(
+                // Top Floating Glass Control Bar
+                Surface(
+                    color = com.veyraplay.videoplayer.ui.theme.GlassDockFill,
+                    shape = CircleShape,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, com.veyraplay.videoplayer.ui.theme.GlassBorderStrong),
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(Alignment.TopCenter)
                         .statusBarsPadding()
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -450,172 +458,191 @@ fun PlayerScreen(
                             color = Color.White,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(start = 4.dp)
+                            modifier = Modifier.padding(start = 2.dp)
                         )
                     }
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        // Playback Speed Button
+                        // Playback Speed Pill
                         Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = Color.White.copy(alpha = 0.15f),
+                            shape = CircleShape,
+                            color = CyanNeon.copy(alpha = 0.16f),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, CyanNeon.copy(alpha = 0.35f)),
                             modifier = Modifier
                                 .clickable { playerViewModel.openSpeedDialog() }
-                                .padding(horizontal = 4.dp)
+                                .padding(horizontal = 2.dp)
                                 .testTag("speed_button")
                         ) {
                             Text(
                                 text = "${playerUiState.playbackSpeed}x",
                                 color = CyanNeon,
-                                fontSize = 12.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                             )
                         }
 
-                        // Audio Tracks Button (Dedicated Multi-Audio Track Switching)
                         IconButton(
                             onClick = { playerViewModel.openAudioTrackDialog() },
-                            modifier = Modifier.size(36.dp).testTag("audio_button")
+                            modifier = Modifier.size(34.dp).testTag("audio_button")
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Audiotrack,
                                 contentDescription = "Audio Tracks",
                                 tint = if (playerUiState.audioTracks.size > 1) CyanNeon else Color.White,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(19.dp)
                             )
                         }
 
-                        // Subtitles & Track Settings
                         IconButton(
                             onClick = { playerViewModel.openTrackDialog() },
-                            modifier = Modifier.size(36.dp).testTag("tracks_button")
+                            modifier = Modifier.size(34.dp).testTag("tracks_button")
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Subtitles,
                                 contentDescription = "Subtitles & Tracks",
                                 tint = Color.White,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(19.dp)
                             )
                         }
 
-                        // Aspect Ratio Button
                         IconButton(
                             onClick = { playerViewModel.openAspectRatioDialog() },
-                            modifier = Modifier.size(36.dp).testTag("aspect_ratio_button")
+                            modifier = Modifier.size(34.dp).testTag("aspect_ratio_button")
                         ) {
                             Icon(
                                 imageVector = Icons.Default.AspectRatio,
                                 contentDescription = "Aspect Ratio",
                                 tint = Color.White,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(19.dp)
                             )
                         }
 
-                        // Picture in Picture Button
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                             IconButton(
                                 onClick = {
                                     activity?.let { playerViewModel.enterPictureInPicture(it) }
                                 },
-                                modifier = Modifier.size(36.dp).testTag("pip_button")
+                                modifier = Modifier.size(34.dp).testTag("pip_button")
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.PictureInPictureAlt,
                                     contentDescription = "PiP",
                                     tint = Color.White,
-                                    modifier = Modifier.size(20.dp)
+                                    modifier = Modifier.size(19.dp)
                                 )
                             }
                         }
 
-                        // Video Info Button
                         IconButton(
                             onClick = { playerViewModel.openVideoInfoDialog() },
-                            modifier = Modifier.size(36.dp).testTag("info_button")
+                            modifier = Modifier.size(34.dp).testTag("info_button")
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Info,
                                 contentDescription = "Info",
                                 tint = Color.White,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(19.dp)
                             )
                         }
 
-                        // Stop / Close Video Button
                         IconButton(
                             onClick = {
                                 playerViewModel.stopPlayback()
                                 onBack()
                             },
-                            modifier = Modifier.size(36.dp).testTag("stop_video_button")
+                            modifier = Modifier.size(34.dp).testTag("stop_video_button")
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
                                 contentDescription = "Stop Video and Exit",
                                 tint = Color(0xFFFF5252),
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
                 }
+                }
 
-                // Center Large Playback Controls (Rewind 10s, Play/Pause, Forward 10s)
+                // Center Frosted Glass Playback Controls
                 Row(
                     modifier = Modifier.align(Alignment.Center),
-                    horizontalArrangement = Arrangement.spacedBy(28.dp),
+                    horizontalArrangement = Arrangement.spacedBy(26.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(
-                        onClick = { playerViewModel.seekRelative(-settings.doubleTapSeekSeconds * 1000L) },
-                        modifier = Modifier.size(52.dp).testTag("center_rewind_button")
+                    Surface(
+                        shape = CircleShape,
+                        color = Color(0x8A05070C),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, com.veyraplay.videoplayer.ui.theme.GlassBorderStrong),
+                        modifier = Modifier.size(54.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Replay10,
-                            contentDescription = "Rewind",
-                            tint = Color.White,
-                            modifier = Modifier.size(38.dp)
-                        )
+                        IconButton(
+                            onClick = { playerViewModel.seekRelative(-settings.doubleTapSeekSeconds * 1000L) },
+                            modifier = Modifier.fillMaxSize().testTag("center_rewind_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Replay10,
+                                contentDescription = "Rewind",
+                                tint = Color.White,
+                                modifier = Modifier.size(30.dp)
+                            )
+                        }
                     }
 
                     Surface(
                         modifier = Modifier
-                            .size(72.dp)
+                            .size(76.dp)
                             .clip(CircleShape)
                             .clickable { playerViewModel.togglePlayPause() }
                             .testTag("center_play_pause_button"),
                         shape = CircleShape,
-                        color = CyanNeon
+                        color = CyanNeon,
+                        shadowElevation = 18.dp
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = if (playerUiState.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                                 contentDescription = if (playerUiState.isPlaying) "Pause" else "Play",
-                                tint = Color.Black,
-                                modifier = Modifier.size(42.dp)
+                                tint = Color(0xFF05070C),
+                                modifier = Modifier.size(44.dp)
                             )
                         }
                     }
 
-                    IconButton(
-                        onClick = { playerViewModel.seekRelative(settings.doubleTapSeekSeconds * 1000L) },
-                        modifier = Modifier.size(52.dp).testTag("center_forward_button")
+                    Surface(
+                        shape = CircleShape,
+                        color = Color(0x8A05070C),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, com.veyraplay.videoplayer.ui.theme.GlassBorderStrong),
+                        modifier = Modifier.size(54.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Forward10,
-                            contentDescription = "Forward",
-                            tint = Color.White,
-                            modifier = Modifier.size(38.dp)
-                        )
+                        IconButton(
+                            onClick = { playerViewModel.seekRelative(settings.doubleTapSeekSeconds * 1000L) },
+                            modifier = Modifier.fillMaxSize().testTag("center_forward_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Forward10,
+                                contentDescription = "Forward",
+                                tint = Color.White,
+                                modifier = Modifier.size(30.dp)
+                            )
+                        }
                     }
                 }
 
-                // Bottom Control Bar (Time scrubber, Lock, Prev, Next, Fullscreen)
-                Column(
+                // Bottom Floating Glass Control Capsule
+                Surface(
+                    color = com.veyraplay.videoplayer.ui.theme.GlassDockFill,
+                    shape = RoundedCornerShape(28.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, com.veyraplay.videoplayer.ui.theme.GlassBorderStrong),
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
+                        .padding(horizontal = 12.dp, vertical = 12.dp)
+                ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
                         .padding(horizontal = 14.dp, vertical = 8.dp)
                 ) {
                     // Isolated scrubber with timestamps (only recomposes on position ticks)
@@ -727,6 +754,7 @@ fun PlayerScreen(
                             }
                         }
                     }
+                }
                 }
             }
         }

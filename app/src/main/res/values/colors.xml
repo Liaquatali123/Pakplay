@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="veyraplay_background">#FF050308</color>
-    <color name="veyraplay_surface">#FF0D0914</color>
-    <color name="veyraplay_purple_primary">#FFB026FF</color>
-    <color name="veyraplay_purple_deep">#FF6D28D9</color>
+    <color name="veyraplay_background">#FF05070C</color>
+    <color name="veyraplay_surface">#FF0B0E17</color>
+    <color name="veyraplay_purple_primary">#FF40ECFF</color>
+    <color name="veyraplay_purple_deep">#FF8B5CF6</color>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
 </resources>

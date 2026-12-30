@@ -1,15 +1,13 @@
 package com.veyraplay.videoplayer.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -30,13 +28,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.veyraplay.videoplayer.ui.theme.CyanNeon
+import com.veyraplay.videoplayer.ui.theme.GlassBorder
+import com.veyraplay.videoplayer.ui.theme.GlassFill
 
 @Composable
 fun SearchBarHeader(
@@ -55,7 +54,7 @@ fun SearchBarHeader(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         OutlinedTextField(
@@ -67,7 +66,7 @@ fun SearchBarHeader(
             placeholder = {
                 Text(
                     text = placeholder,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
                     fontSize = 14.sp,
                     maxLines = 1
                 )
@@ -76,7 +75,7 @@ fun SearchBarHeader(
                 Icon(
                     imageVector = Icons.Default.Search,
                     contentDescription = "Search",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = CyanNeon.copy(alpha = 0.85f),
                     modifier = Modifier.size(20.dp)
                 )
             },
@@ -96,16 +95,16 @@ fun SearchBarHeader(
                 }
             },
             singleLine = true,
-            shape = RoundedCornerShape(14.dp),
+            shape = CircleShape,
             textStyle = MaterialTheme.typography.bodyMedium.copy(
                 color = MaterialTheme.colorScheme.onSurface,
                 fontSize = 14.sp
             ),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                focusedBorderColor = CyanNeon,
-                unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
+                focusedContainerColor = GlassFill,
+                unfocusedContainerColor = GlassFill,
+                focusedBorderColor = CyanNeon.copy(alpha = 0.7f),
+                unfocusedBorderColor = GlassBorder,
                 cursorColor = CyanNeon
             ),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
@@ -114,15 +113,19 @@ fun SearchBarHeader(
 
         Spacer(modifier = Modifier.width(8.dp))
 
-        // Sort & Filter Button
+        // Circular frosted glass Sort & Filter Button
         Surface(
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            shape = RoundedCornerShape(12.dp)
+            color = if (hasActiveFilters) CyanNeon.copy(alpha = 0.14f) else GlassFill,
+            shape = CircleShape,
+            border = BorderStroke(
+                1.dp,
+                if (hasActiveFilters) CyanNeon.copy(alpha = 0.55f) else GlassBorder
+            )
         ) {
             IconButton(
                 onClick = onOpenSortFilter,
                 modifier = Modifier
-                    .size(46.dp)
+                    .size(50.dp)
                     .testTag("sort_filter_button")
             ) {
                 if (hasActiveFilters) {
@@ -145,7 +148,7 @@ fun SearchBarHeader(
                     Icon(
                         imageVector = Icons.Default.FilterList,
                         contentDescription = "Filter & Sort",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -155,21 +158,22 @@ fun SearchBarHeader(
         if (showViewToggle) {
             Spacer(modifier = Modifier.width(8.dp))
 
-            // Grid/List Toggle Button
+            // Circular frosted glass Grid/List Toggle Button
             Surface(
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                shape = RoundedCornerShape(12.dp)
+                color = GlassFill,
+                shape = CircleShape,
+                border = BorderStroke(1.dp, GlassBorder)
             ) {
                 IconButton(
                     onClick = onToggleView,
                     modifier = Modifier
-                        .size(46.dp)
+                        .size(50.dp)
                         .testTag("grid_list_toggle")
                 ) {
                     Icon(
                         imageVector = if (isGridView) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView,
                         contentDescription = "Toggle Grid/List",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size(20.dp)
                     )
                 }

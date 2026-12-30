@@ -90,8 +90,8 @@ fun PlaylistsScreen(
             FloatingActionButton(
                 onClick = { showCreateDialog = true },
                 containerColor = CyanNeon,
-                contentColor = Color.Black,
-                shape = RoundedCornerShape(16.dp),
+                contentColor = Color(0xFF05070C),
+                shape = androidx.compose.foundation.shape.CircleShape,
                 modifier = Modifier.testTag("create_playlist_fab")
             ) {
                 Icon(Icons.Default.Add, contentDescription = "Create Playlist")
@@ -114,7 +114,7 @@ fun PlaylistsScreen(
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 110.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     items(playlists, key = { it.id }) { pl ->
@@ -165,13 +165,12 @@ fun PlaylistItemCard(
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(20.dp))
             .clickable(onClick = onClick)
             .testTag("playlist_card_${playlist.id}"),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
-        ),
-        shape = RoundedCornerShape(12.dp)
+        colors = CardDefaults.cardColors(containerColor = com.veyraplay.videoplayer.ui.theme.SurfaceContainerDark),
+        shape = RoundedCornerShape(20.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, com.veyraplay.videoplayer.ui.theme.GlassBorder)
     ) {
         Row(
             modifier = Modifier
@@ -180,16 +179,17 @@ fun PlaylistItemCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Surface(
-                modifier = Modifier.size(46.dp),
-                shape = RoundedCornerShape(10.dp),
-                color = CyanNeon.copy(alpha = 0.15f)
+                modifier = Modifier.size(48.dp),
+                shape = RoundedCornerShape(15.dp),
+                color = CyanNeon.copy(alpha = 0.14f),
+                border = androidx.compose.foundation.BorderStroke(1.dp, CyanNeon.copy(alpha = 0.3f))
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.PlaylistPlay,
                         contentDescription = null,
                         tint = CyanNeon,
-                        modifier = Modifier.size(28.dp)
+                        modifier = Modifier.size(26.dp)
                     )
                 }
             }

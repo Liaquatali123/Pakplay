@@ -323,15 +323,23 @@ fun MainAppScaffold(
                         exit = slideOutVertically(targetOffsetY = { it })
                     ) {
                         Surface(
-                            color = MaterialTheme.colorScheme.surfaceContainer,
-                            shadowElevation = 8.dp,
-                            shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+                            color = com.veyraplay.videoplayer.ui.theme.GlassDockFill,
+                            shadowElevation = 18.dp,
+                            shape = RoundedCornerShape(30.dp),
+                            border = androidx.compose.foundation.BorderStroke(
+                                1.dp,
+                                com.veyraplay.videoplayer.ui.theme.GlassBorderStrong
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 10.dp)
                         ) {
                             NavigationBar(
                                 containerColor = Color.Transparent,
                                 windowInsets = WindowInsets(0, 0, 0, 0),
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .height(68.dp)
                                     .testTag("bottom_nav_bar")
                             ) {
                                 bottomNavItems.forEach { item ->
@@ -360,15 +368,16 @@ fun MainAppScaffold(
                                             Text(
                                                 text = item.title,
                                                 fontSize = 10.sp,
-                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                                letterSpacing = 0.2.sp
                                             )
                                         },
                                         colors = NavigationBarItemDefaults.colors(
                                             selectedIconColor = CyanNeon,
                                             selectedTextColor = CyanNeon,
-                                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                                            indicatorColor = CyanNeon.copy(alpha = 0.15f)
+                                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                                            indicatorColor = CyanNeon.copy(alpha = 0.16f)
                                         ),
                                         modifier = Modifier.testTag(item.testTag)
                                     )

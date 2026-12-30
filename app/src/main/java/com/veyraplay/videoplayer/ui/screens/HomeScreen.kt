@@ -1,5 +1,6 @@
 package com.veyraplay.videoplayer.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,19 +17,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.VideoLibrary
@@ -39,20 +35,19 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -65,16 +60,22 @@ import com.veyraplay.videoplayer.data.local.entity.VideoEntity
 import com.veyraplay.videoplayer.ui.components.AddToPlaylistDialog
 import com.veyraplay.videoplayer.ui.components.ContinueWatchingCard
 import com.veyraplay.videoplayer.ui.components.CreatePlaylistDialog
-import com.veyraplay.videoplayer.ui.components.RenameVideoDialog
 import com.veyraplay.videoplayer.ui.components.EmptyStateView
 import com.veyraplay.videoplayer.ui.components.FolderCard
+import com.veyraplay.videoplayer.ui.components.RenameVideoDialog
 import com.veyraplay.videoplayer.ui.components.SearchBarHeader
 import com.veyraplay.videoplayer.ui.components.SortFilterBottomSheet
 import com.veyraplay.videoplayer.ui.components.VideoCard
 import com.veyraplay.videoplayer.ui.components.VideoInfoDialog
-import com.veyraplay.videoplayer.ui.theme.CyanGlow
+import com.veyraplay.videoplayer.ui.theme.AmbientTopGlow
+import com.veyraplay.videoplayer.ui.theme.AmberWarm
+import com.veyraplay.videoplayer.ui.theme.BrandGradient
+import com.veyraplay.videoplayer.ui.theme.CoralRed
 import com.veyraplay.videoplayer.ui.theme.CyanNeon
+import com.veyraplay.videoplayer.ui.theme.GlassBorder
+import com.veyraplay.videoplayer.ui.theme.GlassFill
 import com.veyraplay.videoplayer.ui.theme.PurpleElectric
+import com.veyraplay.videoplayer.ui.theme.SurfaceContainerDark
 import com.veyraplay.videoplayer.ui.viewmodel.MainViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -115,56 +116,55 @@ fun HomeScreen(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
+            .background(AmbientTopGlow)
             .testTag("home_screen")
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 16.dp)
+            contentPadding = PaddingValues(bottom = 110.dp)
         ) {
-            // Header: Brand & Scan button
+            // Expressive Android 18 Spatial Header
             item {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 14.dp),
+                        .padding(horizontal = 18.dp, vertical = 16.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Surface(
-                            modifier = Modifier.size(38.dp),
-                            shape = RoundedCornerShape(10.dp),
-                            color = Color.Transparent
+                            modifier = Modifier.size(44.dp),
+                            shape = RoundedCornerShape(15.dp),
+                            color = Color.Transparent,
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.2f))
                         ) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .background(
-                                        Brush.linearGradient(listOf(CyanNeon, PurpleElectric)),
-                                        RoundedCornerShape(10.dp)
-                                    ),
+                                    .background(BrandGradient),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.PlayArrow,
                                     contentDescription = null,
-                                    tint = Color.Black,
-                                    modifier = Modifier.size(22.dp)
+                                    tint = Color.White,
+                                    modifier = Modifier.size(26.dp)
                                 )
                             }
                         }
 
-                        Spacer(modifier = Modifier.width(10.dp))
+                        Spacer(modifier = Modifier.width(12.dp))
 
                         Column {
                             Text(
                                 text = "VeyraPlay",
-                                style = MaterialTheme.typography.titleLarge,
+                                style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = MaterialTheme.colorScheme.onBackground
                             )
                             Text(
-                                text = "$totalVideoCount videos on device",
+                                text = "$totalVideoCount videos ready offline",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -174,12 +174,13 @@ fun HomeScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (isScanning) {
                             Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = CyanNeon.copy(alpha = 0.15f),
+                                shape = CircleShape,
+                                color = CyanNeon.copy(alpha = 0.14f),
+                                border = BorderStroke(1.dp, CyanNeon.copy(alpha = 0.35f)),
                                 modifier = Modifier.padding(end = 8.dp)
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     CircularProgressIndicator(
@@ -189,9 +190,9 @@ fun HomeScreen(
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = "Updating library...",
+                                        text = "Syncing",
                                         fontSize = 11.sp,
-                                        fontWeight = FontWeight.Medium,
+                                        fontWeight = FontWeight.SemiBold,
                                         color = CyanNeon
                                     )
                                 }
@@ -200,16 +201,20 @@ fun HomeScreen(
 
                         Surface(
                             shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceContainer
+                            color = GlassFill,
+                            border = BorderStroke(1.dp, GlassBorder)
                         ) {
                             IconButton(
                                 onClick = { viewModel.scanMedia(force = true) },
-                                modifier = Modifier.testTag("scan_media_button")
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .testTag("scan_media_button")
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Refresh,
                                     contentDescription = "Scan Media",
-                                    tint = CyanNeon
+                                    tint = CyanNeon,
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
                         }
@@ -217,7 +222,7 @@ fun HomeScreen(
                 }
             }
 
-            // Search Header
+            // Capsule Glass Search Bar
             item {
                 SearchBarHeader(
                     searchQuery = searchQuery,
@@ -226,11 +231,10 @@ fun HomeScreen(
                     onToggleView = {},
                     showViewToggle = false,
                     onOpenSortFilter = { showSortFilterSheet = true },
-                    placeholder = "Search videos..."
+                    placeholder = "Search movies, episodes, folders..."
                 )
             }
 
-            // Instant In-Place Search Results (when searching)
             if (searchQuery.isNotBlank()) {
                 item(key = "home_search_results") {
                     HomeSearchResultsSection(
@@ -245,30 +249,15 @@ fun HomeScreen(
                     )
                 }
             } else {
-                // Continue Watching Carousel
+                // Hero Continue Watching Carousel
                 if (continueWatching.isNotEmpty()) {
                     item {
-                        Column(modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 18.dp, vertical = 6.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "Continue Watching",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onBackground
-                                )
-                                Text(
-                                    text = "${continueWatching.size} in progress",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = CyanNeon,
-                                    fontWeight = FontWeight.Medium
-                                )
-                            }
+                        Column(modifier = Modifier.fillMaxWidth().padding(top = 14.dp)) {
+                            SectionHeader(
+                                title = "Continue Watching",
+                                actionText = "${continueWatching.size} active",
+                                onActionClick = onNavigateToVideos
+                            )
 
                             LazyRow(
                                 contentPadding = PaddingValues(horizontal = 16.dp),
@@ -285,15 +274,15 @@ fun HomeScreen(
                     }
                 }
 
-                // Two-column quick actions remain readable on compact phones.
+                // 2x2 Frosted Glass Expressive Quick-Action Tiles
                 item {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                            .padding(horizontal = 16.dp, vertical = 18.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             QuickCategoryButton(
                                 title = "All Videos",
                                 count = "$totalVideoCount",
@@ -311,12 +300,12 @@ fun HomeScreen(
                                 onClick = onNavigateToFolders
                             )
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             QuickCategoryButton(
                                 title = "Playlists",
                                 count = "${playlists.size}",
                                 icon = Icons.AutoMirrored.Filled.PlaylistPlay,
-                                tint = Color(0xFFFFB300),
+                                tint = AmberWarm,
                                 modifier = Modifier.weight(1f),
                                 onClick = onNavigateToPlaylists
                             )
@@ -324,7 +313,7 @@ fun HomeScreen(
                                 title = "Favorites",
                                 count = "$favoriteCount",
                                 icon = Icons.Default.Favorite,
-                                tint = Color(0xFFFF3366),
+                                tint = CoralRed,
                                 modifier = Modifier.weight(1f),
                                 onClick = onNavigateToFavorites
                             )
@@ -335,23 +324,11 @@ fun HomeScreen(
                 // Recently Played Section
                 if (recentlyPlayed.isNotEmpty()) {
                     item {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 18.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Recently Played",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onBackground
-                            )
-                            TextButton(onClick = onNavigateToVideos) {
-                                Text("See All", color = CyanNeon, fontSize = 13.sp)
-                            }
-                        }
+                        SectionHeader(
+                            title = "Recently Played",
+                            actionText = "See All",
+                            onActionClick = onNavigateToVideos
+                        )
                     }
 
                     items(recentlyPlayed.take(4), key = { "recent_${it.id}" }) { video ->
@@ -368,7 +345,7 @@ fun HomeScreen(
                             onDelete = { viewModel.deleteVideo(video) },
                             onAddToPlaylist = { selectedVideoForPlaylist = video },
                             onShowInfo = { selectedVideoForInfo = video },
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 5.dp)
                         )
                     }
                 }
@@ -376,54 +353,32 @@ fun HomeScreen(
                 // Folders Preview
                 if (folderSummaries.isNotEmpty()) {
                     item {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 18.dp, vertical = 12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Folders",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onBackground
-                            )
-                            TextButton(onClick = onNavigateToFolders) {
-                                Text("View All", color = CyanNeon, fontSize = 13.sp)
-                            }
-                        }
+                        SectionHeader(
+                            title = "Folders",
+                            actionText = "View All",
+                            onActionClick = onNavigateToFolders,
+                            modifier = Modifier.padding(top = 12.dp)
+                        )
                     }
 
                     items(folderSummaries.take(3), key = { "folder_${it.folder}" }) { summary ->
                         FolderCard(
                             folderSummary = summary,
                             onClick = { onNavigateToFolderDetail(summary.folder) },
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 5.dp)
                         )
                     }
                 }
 
-                // Recently Added / Library preview
+                // Recently Added Section
                 if (recentlyAdded.isNotEmpty()) {
                     item {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 18.dp, vertical = 12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Recently Added",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onBackground
-                            )
-                            TextButton(onClick = onNavigateToVideos) {
-                                Text("All Videos", color = CyanNeon, fontSize = 13.sp)
-                            }
-                        }
+                        SectionHeader(
+                            title = "Recently Added",
+                            actionText = "All Videos",
+                            onActionClick = onNavigateToVideos,
+                            modifier = Modifier.padding(top = 12.dp)
+                        )
                     }
 
                     items(recentlyAdded.take(6), key = { "added_${it.id}" }) { video ->
@@ -440,7 +395,7 @@ fun HomeScreen(
                             onDelete = { viewModel.deleteVideo(video) },
                             onAddToPlaylist = { selectedVideoForPlaylist = video },
                             onShowInfo = { selectedVideoForInfo = video },
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 5.dp)
                         )
                     }
                 } else if (totalVideoCount == 0 && isScanning) {
@@ -484,7 +439,6 @@ fun HomeScreen(
         }
     }
 
-    // Dialogs
     if (showSortFilterSheet) {
         val availableFolders = remember(folderSummaries) { folderSummaries.map { it.folder } }
         SortFilterBottomSheet(
@@ -551,6 +505,46 @@ fun HomeScreen(
 }
 
 @Composable
+private fun SectionHeader(
+    title: String,
+    actionText: String,
+    onActionClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 18.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+        Surface(
+            color = CyanNeon.copy(alpha = 0.12f),
+            shape = CircleShape,
+            border = BorderStroke(1.dp, CyanNeon.copy(alpha = 0.25f)),
+            modifier = Modifier
+                .clip(CircleShape)
+                .clickable(onClick = onActionClick)
+        ) {
+            Text(
+                text = actionText,
+                color = CyanNeon,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
+            )
+        }
+    }
+}
+
+@Composable
 fun QuickCategoryButton(
     title: String,
     count: String,
@@ -561,38 +555,48 @@ fun QuickCategoryButton(
 ) {
     Card(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(22.dp))
             .clickable(onClick = onClick),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
-        ),
-        shape = RoundedCornerShape(12.dp)
+        colors = CardDefaults.cardColors(containerColor = SurfaceContainerDark),
+        shape = RoundedCornerShape(22.dp),
+        border = BorderStroke(1.dp, GlassBorder)
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 10.dp, horizontal = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .padding(horizontal = 14.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = title,
-                tint = tint,
-                modifier = Modifier.size(24.dp)
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = title,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = count,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                color = tint
-            )
+            Surface(
+                modifier = Modifier.size(42.dp),
+                shape = CircleShape,
+                color = tint.copy(alpha = 0.15f),
+                border = BorderStroke(1.dp, tint.copy(alpha = 0.35f))
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = title,
+                        tint = tint,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column {
+                Text(
+                    text = title,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = count,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = tint
+                )
+            }
         }
     }
 }
@@ -639,7 +643,7 @@ private fun HomeSearchResultsSection(
             )
         } else {
             filteredVideos.forEach { video ->
-                androidx.compose.runtime.key(video.id) {
+                key(video.id) {
                     VideoCard(
                         video = video,
                         isGrid = false,
@@ -653,7 +657,7 @@ private fun HomeSearchResultsSection(
                         onDelete = { viewModel.deleteVideo(video) },
                         onAddToPlaylist = { onAddToPlaylist(video) },
                         onShowInfo = { onShowInfo(video) },
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 5.dp)
                     )
                 }
             }

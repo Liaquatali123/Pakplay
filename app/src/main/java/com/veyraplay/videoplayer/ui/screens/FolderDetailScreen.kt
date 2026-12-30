@@ -161,8 +161,8 @@ fun FolderDetailScreen(
                                 onPlayVideo(sortedFolderVideos.first(), sortedFolderVideos)
                             }
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = CyanNeon, contentColor = Color.Black),
-                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = CyanNeon, contentColor = Color(0xFF05070C)),
+                        shape = androidx.compose.foundation.shape.CircleShape,
                         modifier = Modifier.weight(1f).testTag("play_all_folder_button")
                     ) {
                         Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -177,7 +177,7 @@ fun FolderDetailScreen(
                                 onPlayVideo(shuffled.first(), shuffled)
                             }
                         },
-                        shape = RoundedCornerShape(12.dp),
+                        shape = androidx.compose.foundation.shape.CircleShape,
                         modifier = Modifier.weight(1f).testTag("shuffle_folder_button")
                     ) {
                         Icon(Icons.Default.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -254,7 +254,7 @@ fun FolderDetailScreen(
                         LazyVerticalGrid(
                             columns = GridCells.Adaptive(minSize = 148.dp),
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
+                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 110.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
@@ -278,7 +278,7 @@ fun FolderDetailScreen(
                     } else {
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
+                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 110.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             items(sortedFolderVideos, key = { it.id }) { video ->

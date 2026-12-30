@@ -219,7 +219,7 @@ fun SortFilterBottomSheet(
                         favoritesOnly = false
                     },
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = androidx.compose.foundation.shape.CircleShape
                 ) {
                     Icon(imageVector = Icons.Default.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
@@ -240,9 +240,9 @@ fun SortFilterBottomSheet(
                         )
                         onDismiss()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = CyanNeon, contentColor = Color.Black),
+                    colors = ButtonDefaults.buttonColors(containerColor = CyanNeon, contentColor = Color(0xFF05070C)),
                     modifier = Modifier.weight(1f).testTag("apply_sort_filter_button"),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = androidx.compose.foundation.shape.CircleShape
                 ) {
                     Text("Apply", fontWeight = FontWeight.Bold)
                 }
@@ -271,6 +271,6 @@ fun SortChip(
             containerColor = MaterialTheme.colorScheme.surfaceContainer,
             labelColor = MaterialTheme.colorScheme.onSurfaceVariant
         ),
-        shape = RoundedCornerShape(8.dp)
+        shape = androidx.compose.foundation.shape.CircleShape
     )
 }
